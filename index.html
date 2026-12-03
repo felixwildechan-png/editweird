@@ -44,6 +44,7 @@ main>*{border-radius:12px;overflow:hidden}
 .seg button{flex:1;min-height:38px;padding:4px 8px;white-space:nowrap}
 #list{flex:1;overflow-y:auto;padding:2px 12px 14px}
 #list h3{font-size:16px;font-weight:700;margin:12px 0 6px}
+#list small{display:block;font-size:13px;margin:-3px 0 7px}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .card{display:flex;flex-direction:column;padding:4px 4px 7px;border:3px solid transparent;font-size:13px;line-height:1.15;align-items:center;background:#ffffffd9}
 .card img,.card i{width:100%;aspect-ratio:1;display:block}
@@ -129,7 +130,7 @@ dialog textarea{width:100%;height:130px;margin:10px 0;font-size:16px;overflow-wr
 <main>
   <aside id="browse" aria-label="Body parts">
     <div class="find">
-      <input id="q" type="search" aria-label="Search body parts" placeholder="Search heads, hands, masks…" autocomplete="off">
+      <input id="q" type="search" aria-label="Search body parts" placeholder="Search Ryu, heads, masks…" autocomplete="off">
       <div id="tabs" role="group" aria-label="Kind of part"></div>
       <div class="seg" id="sides" role="group" aria-label="Which side to change">
         <button data-s="LR">Both sides</button><button data-s="L">Left</button><button data-s="R">Right</button>
@@ -163,6 +164,7 @@ dialog textarea{width:100%;height:130px;margin:10px 0;font-size:16px;overflow-wr
 </dialog>
 <script src="three.min.js"></script>
 <script src="parts.js"></script>
+<script src="cast.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

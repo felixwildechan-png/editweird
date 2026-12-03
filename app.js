@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const CATS = [['head', 'Heads', '#ff7fa5'], ['body', 'Bodies', '#ff9f45'], ['arm', 'Arms', '#ffd02e'], ['hand', 'Hands', '#9be04a'], ['fing', 'Fingers', '#3fd9ae'], ['leg', 'Legs', '#5cc0ff'], ['foot', 'Feet', '#a9a6ff'], ['other', 'Other', '#e79bff']];
 const colour = Object.fromEntries(CATS.map(c => [c[0], c[2]]));
 const ONE = { head: 'Head', body: 'Body', arm: 'arm', hand: 'hand', fing: 'fingers', leg: 'leg', foot: 'foot' };
-const WORDS = { head: 'head heads face', body: 'body bodys bodies torso', arm: 'arm arms', hand: 'hand hands', fing: 'finger fingers', leg: 'leg legs', foot: 'foot feet feat shoe shoes', other: 'other' };
+const WORDS = { head: 'head heads face', body: 'body bodys bodies torso', arm: 'arm arms', hand: 'hand hands', fing: 'finger fingers', leg: 'leg legs', foot: 'foot feet feat shoe shoes', other: 'other', cast: 'fighter fighters character characters charecters third strike' };
 const PAIRS = ['arm', 'hand', 'fing', 'leg', 'foot'];
 const SLOTS = ['head', 'body', ...PAIRS.flatMap(c => [c + 'L', c + 'R'])];
 const catOf = s => s.startsWith('o:') ? 'other' : s.replace(/[LR]$/, '');
@@ -31,6 +31,16 @@ const PRESETS = [
   ['Prickly Pete', 'pumpkin', 'cactus', 'cactus', 'hook,human', 'witch', 'peg,cactus', 'boot', ['hero'], 'fight']
 ].map(p => make(...p));
 
+// Third Strike fighters become ordinary, fully editable fighters
+const STRIKE = CAST.map(f => {
+  const s = { name: f.n, pose: 'fight', p: {}, o: [] }, k = f.k || 1;
+  const mk = (c, v) => { const [id, col] = v.split('#'); return { ...part(c + '.' + id), c: col ? '#' + col : f.skin, size: k }; };
+  s.p.head = mk('head', f.head || 'face'); s.p.body = mk('body', f.body);
+  PAIRS.forEach(c => { const [l, r] = (f[c] || (c === 'foot' ? 'bare' : 'human')).split(','); s.p[c + 'L'] = mk(c, l); s.p[c + 'R'] = mk(c, r || l); });
+  s.o = f.o.split(' ').map(v => ({ ...mk('other', v), size: 1 }));
+  return s;
+});
+const CARDS = STRIKE.map((s, i) => ({ id: 'cast.' + i, cat: 'cast', name: s.name, tags: 'street', type: 'Third Strike fighters' }));
 const copy = o => JSON.parse(JSON.stringify(o));
 const num = v => Math.min(2, Math.max(.5, +v || 1));
 function clean(s) {                                 // never trust a pasted code
@@ -91,13 +101,18 @@ function build() {
   root = new THREE.Group(); torso = new THREE.Group(); root.add(torso);
   const pose = POSES[S.pose], feet = [], group = k => { const g = new THREE.Group(); g.userData.slot = k; g.visible = !(get(k) || {}).off; return g; };
   const draw = (k, ...a) => { const g = group(k), p = get(k); byId[p.id].f(g, tint(p), ...a); return g; };
-  const extras = (g, where) => { const x = measure(g, where === 'head'); x.sh = byId[S.p.body.id].sh || .62; S.o.forEach(p => { if (byId[p.id].at === where) { const e = draw('o:' + p.id, x); e.scale.set(p.size * p.wide, p.size * p.tall, p.size); g.parent.add(e); } }); };
+  const extras = (g, where) => { const on = h => S.o.filter(p => byId[p.id].at === where && (byId[p.id].type === 'Hair') === h), hair = on(true);
+    const wear = (ps, x) => { x.sh = byId[S.p.body.id].sh || .62; ps.forEach(p => { const e = draw('o:' + p.id, x); e.scale.set(p.size * p.wide, p.size * p.tall, p.size); g.parent.add(e); }); };
+    const x = measure(g, where === 'head'); wear(hair, x);
+    if (hair.length) { const y = measure(g.parent, true); x.hat = { ...x, top: y.top, w2: y.w2, d2: y.d2 }; }   // hats sit on top of hair
+    on(false).forEach(p => wear([p], byId[p.id].type === 'Hats' && x.hat ? { ...x.hat, cz: -.04 } : x));
+  };
 
   const B = S.p.body, bx = B.size * B.wide, by = B.size * B.tall, bw = new THREE.Group(), bg = draw('body');
   bw.add(bg); extras(bg, 'body'); bw.scale.set(bx, by, B.size); torso.add(bw);
 
   const H = S.p.head, hw = new THREE.Group(), hg = draw('head');
-  cyl(hg, byId[H.id].id === 'head.brawler' ? tint(H) : shade(tint(H), -.12), [0, .02, 0], [.17, .17, .17]);
+  cyl(hg, H.id === 'head.brawler' || byId[H.id].skin ? tint(H) : shade(tint(H), -.12), [0, .02, 0], [.17, .17, .17]);
   hw.add(hg); extras(hg, 'head'); hw.position.y = 1.42 * by; hw.scale.set(H.size * H.wide, H.size * H.tall, H.size); hw.rotation.y = -pose.yaw * .55; torso.add(hw);
   torso.rotation.x = pose.lean;
 
@@ -172,25 +187,37 @@ function photo(p) {
   g.traverse(o => { if (o.isMesh && !o.userData.line) o.material.dispose(); });
   return pics[p.id] = thumbRen.domElement.toDataURL();
 }
-function develop() { queue.splice(0, 5).forEach(i => { if (i.isConnected) i.src = pics[i.dataset.p] || photo(byId[i.dataset.p]); }); if (queue.length) requestAnimationFrame(develop); }
+function portrait(s) {                              // head and shoulders of a whole fighter
+  const keep = [S, root, torso, torsoY, sel]; S = s; root = null; sel = ''; build();
+  const g = root; scene.remove(g); [S, root, torso, torsoY, sel] = keep;
+  if (!thumbRen) photo(PARTS[0]);
+  ts.add(g); g.updateMatrixWorld(true);
+  let h; g.traverse(o => { if (o.userData.slot === 'head') h = o; });
+  const c = h.getWorldPosition(V(0, 0, 0)), k = s.p.head.size;
+  tc.position.copy(c).add(V(-.2, .5, 5.4 * k)); tc.lookAt(c.x, c.y + .05, c.z); thumbRen.render(ts, tc); ts.remove(g);
+  g.traverse(o => { if (o.isMesh && !o.userData.line) o.material.dispose(); });
+  return thumbRen.domElement.toDataURL();
+}
+const snapPart = id => pics[id] || (pics[id] = id.startsWith('cast.') ? portrait(STRIKE[+id.slice(5)]) : photo(byId[id]));
+function develop() { queue.splice(0, 5).forEach(i => { if (i.isConnected) i.src = snapPart(i.dataset.p); }); if (queue.length) requestAnimationFrame(develop); }
 
 // ---------- panels ----------
-$('tabs').innerHTML = [['all', 'All', '#ffffff'], ...CATS].map(c => `<button data-c="${c[0]}" style="--c:${c[2]}">${c[1]}</button>`).join('');
+$('tabs').innerHTML = [['all', 'All', '#ffffff'], ['cast', 'Third Strike', '#ff8f7a'], ...CATS].map(c => `<button data-c="${c[0]}" style="--c:${c[2]}">${c[1]}</button>`).join('');
 $('poses').innerHTML = Object.keys(POSES).map(k => `<button data-p="${k}">${POSES[k].n}</button>`).join('');
 $('sw').innerHTML = SWATCH.map(c => `<button data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('') + '<input type="color" id="col" aria-label="Any colour">';
 $('preset').innerHTML += PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
 const press = (el, f) => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', f(b)));
-const inUse = p => p.cat === 'other' ? S.o.some(o => o.id === p.id) : (PAIRS.includes(p.cat) ? [...side].map(d => p.cat + d) : [p.cat]).some(k => S.p[k].id === p.id);
+const inUse = p => p.cat === 'cast' ? S.name === p.name : p.cat === 'other' ? S.o.some(o => o.id === p.id) : (PAIRS.includes(p.cat) ? [...side].map(d => p.cat + d) : [p.cat]).some(k => S.p[k].id === p.id);
 
 function list() {
   const words = $('q').value.toLowerCase().split(/\s+/).filter(w => w && w !== 'left' && w !== 'right');
-  const found = PARTS.filter(p => (cat === 'all' || p.cat === cat) && words.every(w => `${p.name} ${p.tags} ${WORDS[p.cat]}`.toLowerCase().split(/\s+/).some(t => t.startsWith(w))));
+  const found = [...CARDS, ...PARTS].filter(p => (cat === 'all' || p.cat === cat) && words.every(w => `${p.name} ${p.tags} ${WORDS[p.cat]}`.toLowerCase().split(/\s+/).some(t => t.startsWith(w))));
   const groups = new Map(); found.forEach(p => { const k = p.type || CATS.find(c => c[0] === p.cat)[1]; groups.set(k, [...(groups.get(k) || []), p]); });
-  $('list').innerHTML = [...groups].map(([k, ps]) => `<h3>${k}</h3><div class="cards">${ps.map(p => `<button class="card" data-id="${p.id}" aria-pressed="${inUse(p)}">${pics[p.id] ? `<img alt="" src="${pics[p.id]}">` : `<img alt="" data-p="${p.id}" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">`}${p.name}</button>`).join('')}</div>`).join('')
+  $('list').innerHTML = [...groups].map(([k, ps]) => `<h3>${k}</h3>${ps[0].cat === 'cast' ? '<small>Pick one, then change anything. Unofficial fan-made versions, not by Capcom.</small>' : ''}<div class="cards">${ps.map(p => `<button class="card" data-id="${p.id}" aria-pressed="${inUse(p)}">${pics[p.id] ? `<img alt="" src="${pics[p.id]}">` : `<img alt="" data-p="${p.id}" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">`}${p.name}</button>`).join('')}</div>`).join('')
     || '<div class="none"><p>No parts match that. Try shark, robot or scar.</p><button id="clear">Show all parts</button></div>';
   press($('tabs'), b => b.dataset.c === cat); press($('sides'), b => b.dataset.s === side);
   $('sides').hidden = cat !== 'all' && !PAIRS.includes(cat);
-  $('browse').style.setProperty('--cat', colour[cat] || '#ff9fbb');
+  $('browse').style.setProperty('--cat', colour[cat] || (cat === 'cast' ? '#ff8f7a' : '#ff9fbb'));
   const busy = queue.length; queue = [...$('list').querySelectorAll('img[data-p]')]; if (queue.length && !busy) requestAnimationFrame(develop);
 }
 const EYE = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 10q9-12 18 0q-9 12-18 0z"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></svg>';
@@ -217,7 +244,9 @@ function pick(k) { sel = k; cat = catOf(k); if (PAIRS.includes(cat) && side !== 
 $('list').onclick = e => {
   if (e.target.id === 'clear') { $('q').value = ''; cat = 'all'; return list(); }
   const b = e.target.closest('.card'); if (!b) return;
-  const p = byId[b.dataset.id], top = $('list').scrollTop;
+  const top = $('list').scrollTop;
+  if (b.dataset.id.startsWith('cast.')) { S = copy(STRIKE[+b.dataset.id.slice(5)]); sel = 'head'; done(); $('list').scrollTop = top; return say(S.name + ' is ready. Click any part to change it.'); }
+  const p = byId[b.dataset.id];
   if (p.cat === 'other') { const i = S.o.findIndex(o => o.id === p.id); if (i < 0) { S.o.push(part(p.id)); sel = 'o:' + p.id; } else S.o.splice(i, 1); }
   else {
     const ks = PAIRS.includes(p.cat) ? [...side].map(d => p.cat + d) : [p.cat];
