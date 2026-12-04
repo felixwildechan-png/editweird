@@ -86,7 +86,7 @@ const shadow = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowM
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; shadow.receiveShadow = true; floor.add(shadow);
 
 const selMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide });
-let root = null, torso = null, torsoY = 0, gamePose = null;
+let root = null, torso = null, torsoY = 0, gamePose = null, ends = {};
 const tint = p => p.c || byId[p.id].d;
 const ray = new THREE.Raycaster();
 function measure(g, head) {                        // lets masks, scars and clothes fit whatever is underneath
@@ -114,8 +114,8 @@ function build() {
 
   const H = S.p.head, hw = new THREE.Group(), hg = draw('head');
   cyl(hg, H.id === 'head.brawler' || byId[H.id].skin ? tint(H) : shade(tint(H), -.12), [0, .02, 0], [.17, .17, .17]);
-  hw.add(hg); extras(hg, 'head'); hw.position.y = 1.42 * by; hw.scale.set(H.size * H.wide, H.size * H.tall, H.size); hw.rotation.y = -pose.yaw * .55; torso.add(hw);
-  torso.rotation.x = pose.lean; torso.position.y = pose.dy || 0;
+  hw.add(hg); extras(hg, 'head'); hw.position.y = 1.42 * by; hw.scale.set(H.size * H.wide, H.size * H.tall, H.size); hw.rotation.set(pose.nod || 0, (gamePose ? -.58 : -pose.yaw * .55) - (pose.twist || 0) * .7, 0); torso.add(hw);
+  torso.rotation.set(pose.lean, pose.twist || 0, 0); torso.position.y = pose.dy || 0;
 
   ['L', 'R'].forEach(d => {
     const s = d === 'L' ? 1 : -1;
@@ -126,7 +126,7 @@ function build() {
       end.position.y = -l; b.add(end); a.add(b); into.add(a); return end;
     };
     const wrist = limb('arm', .7, .165, pose['arm' + d], (byId[B.id].sh || .62) * bx, 1.22 * by, torso);
-    const hp = S.p['hand' + d], hand = new THREE.Group(); hand.scale.set(hp.size * hp.wide, hp.size * hp.tall, hp.size); hand.add(draw('hand' + d)); wrist.add(hand);
+    const hp = S.p['hand' + d], hand = new THREE.Group(); hand.scale.set(hp.size * hp.wide, hp.size * hp.tall, hp.size); hand.add(draw('hand' + d)); wrist.add(hand); ends['hand' + d] = hand;
     if (!byId[hp.id].nf) {
       const fp = S.p['fing' + d], F = byId[fp.id], k = byId[hp.id].fk || 1, L = .13 * fp.size * fp.tall, r = .046 * fp.size * fp.wide, fg = new THREE.Group(); fg.scale.setScalar(k);
       const finger = (y, z, rx, curl) => { const a = group('fing' + d), b = new THREE.Group(); F.f(a, tint(fp), L, r, false); F.f(b, tint(fp), L, r * .92, true); a.position.set(0, y, z); a.rotation.set(rx, 0, -s * curl); b.position.y = -L * (F.k || 1); b.rotation.z = -s * curl; a.add(b); fg.add(a); };
@@ -134,10 +134,11 @@ function build() {
     }
     const lr = pose['leg' + d], ankle = limb('leg', .78, .2, lr, .23 * bx, 0, root), fp = S.p['foot' + d], foot = new THREE.Group();
     if (!lr[3]) ankle.rotation.x = -(lr[0] + lr[2]);
-    foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); feet.push(foot);
+    foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); feet.push(foot); ends['foot' + d] = foot;
   });
   root.rotation.set(pose.tip || 0, pose.yaw, 0, 'YXZ'); root.updateMatrixWorld(true);
-  root.position.y = -Math.min(...(pose.tip ? [root] : feet).map(f => new THREE.Box3().setFromObject(f).min.y)); torsoY = torso.position.y; scene.add(root); mark();
+  root.position.y = 'lift' in pose ? pose.lift : -Math.min(...(pose.tip ? [root] : feet).map(f => new THREE.Box3().setFromObject(f).min.y));
+  root.position.x = (pose.dx || 0) * Math.sin(pose.yaw); torsoY = torso.position.y; scene.add(root); mark();
 }
 function mark() { root.traverse(o => { if (o.userData.line) { let g = o; while (g && !g.userData.slot) g = g.parent; o.material = g && g.userData.slot === sel ? selMat : lineMat; } }); }
 
@@ -278,13 +279,29 @@ $('code').onclick = () => { $('ta').value = btoa(unescape(encodeURIComponent(JSO
 $('copy').onclick = async () => { $('ta').select(); try { await navigator.clipboard.writeText($('ta').value); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Press Cmd or Ctrl + C'; } setTimeout(() => { $('copy').textContent = 'Copy code'; }, 2000); };
 $('load').onclick = () => { let s = null; try { s = clean(JSON.parse(decodeURIComponent(escape(atob($('ta').value.trim()))))); } catch (e) {} if (s) { S = s; $('dlg').close(); done(); say('Fighter loaded'); } else { $('load').textContent = 'That code does not work'; setTimeout(() => { $('load').textContent = 'Load'; }, 2200); } };
 $('close').onclick = () => $('dlg').close();
+function swoosh(g, [limb, from, to], x, y) {          // a trail behind a fast hand or foot
+  const { w, h, ox, oy, px } = SHEET, pts = [];
+  for (let i = 0; i <= 8; i++) { gamePose = blend(from, to, .25 + i / 8 * .75); build(); root.updateMatrixWorld(true); const v = new THREE.Box3().setFromObject(ends[limb]).getCenter(V(0, 0, 0)); pts.push([x + ox + v.x * px, y + oy - v.y * px]); }
+  g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, h - 2); g.clip();
+  [['#ffc914', 11], ['#fffbe0', 6]].forEach(([c, r]) => {
+    const l = [], m = []; pts.forEach(([a, b], i) => { const [p, q] = [pts[Math.max(0, i - 1)], pts[Math.min(8, i + 1)]], n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = r * i / 16; l.push([a - (q[1] - p[1]) / n * t, b + (q[0] - p[0]) / n * t]); m.unshift([a + (q[1] - p[1]) / n * t, b - (q[0] - p[0]) / n * t]); });
+    g.fillStyle = c; g.beginPath(); [...l, ...m].forEach(p => g.lineTo(...p)); g.fill();
+  });
+  g.restore();
+}
 function gameSheet() {                             // every game pose as small pixel-art sprites in one picture
   const { cols, rows, w, h, ox, oy, px } = SHEET, big = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   big.setSize(w * 4, h * 4, false);
   const c = document.createElement('canvas'); c.width = cols * w; c.height = rows * h;
   const g = c.getContext('2d', { willReadFrequently: true }), eye = new THREE.OrthographicCamera(-ox / px, (w - ox) / px, oy / px, (oy - h) / px, .1, 60), keep = sel;
   eye.position.z = 30; sel = ''; g.imageSmoothingQuality = 'high';
-  GAME_POSES.forEach((p, i) => { gamePose = p; build(); ts.add(root); big.render(ts, eye); ts.remove(root); g.drawImage(big.domElement, i % cols * w, Math.floor(i / cols) * h, w, h); });
+  const back = document.createElement('canvas'); back.width = c.width; back.height = c.height;
+  const bg = back.getContext('2d', { willReadFrequently: true });
+  GAME_POSES.forEach((p, i) => {
+    const x = i % cols * w, y = Math.floor(i / cols) * h;
+    if (p.trail) swoosh(bg, p.trail, x, y);
+    gamePose = p; build(); ts.add(root); big.render(ts, eye); ts.remove(root); g.drawImage(big.domElement, x, y, w, h);
+  });
   gamePose = null; sel = keep; build(); big.dispose(); big.forceContextLoss();
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data, solid = new Uint8Array(c.width * c.height), ink = [35, 18, 61];
   for (let i = 0; i < solid.length; i++) solid[i] = a[i * 4 + 3] > 110 ? 1 : 0;
@@ -293,6 +310,8 @@ function gameSheet() {                             // every game pose as small p
     if (!solid[i] && near) { a[i * 4] = ink[0]; a[i * 4 + 1] = ink[1]; a[i * 4 + 2] = ink[2]; }
     a[i * 4 + 3] = solid[i] || near ? 255 : 0;
   }
+  const b = bg.getImageData(0, 0, c.width, c.height).data;
+  for (let i = 0; i < a.length; i += 4) if (!a[i + 3] && b[i + 3] > 110) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; a[i + 3] = 255; }
   g.putImageData(d, 0, 0); return c.toDataURL('image/png');
 }
 $('gwho').innerHTML = CAST.map(f => `<option value="${slug(f.n)}">${f.n}</option>`).join('');
@@ -300,7 +319,7 @@ $('game').hidden = window.self !== window.top;
 $('game').onclick = () => { $('gwho').value = S.base || 'ryu'; $('gdlg').showModal(); };
 $('gclose').onclick = () => $('gdlg').close();
 $('gsave').onclick = () => {
-  const a = document.createElement('a'); a.href = gameSheet(); a.download = `editweird-${$('gwho').value}.png`; a.click();
+  const a = document.createElement('a'); a.href = gameSheet(); const n = S.name.replace(/[^a-z0-9 ]/gi, '').trim().slice(0, 10).trim(); a.download = `editweird-${$('gwho').value}${/^[a-z]/i.test(n) ? '-' + n : ''}.png`; a.click();
   $('gsave').textContent = 'Saved'; setTimeout(() => { $('gsave').textContent = 'Save for game'; }, 2500);
 };
 $('png').hidden = window.self !== window.top;       // previews inside another page cannot download files
