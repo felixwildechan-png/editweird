@@ -275,7 +275,7 @@ $('rand').onclick = () => {
   PAIRS.forEach(c => { const a = any(c), b = Math.random() < .25 ? any(c) : a; S.p[c + 'L'] = part(a); S.p[c + 'R'] = part(b); });
   S.o = [...new Set([any('other'), any('other')])].map(part); S.name = ''; done();
 };
-$('code').onclick = () => { $('ta').value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $('dlg').showModal(); $('ta').select(); };
+$('code').onclick = () => { $('ta').value = fighterCode(); $('dlg').showModal(); $('ta').select(); };
 $('copy').onclick = async () => { $('ta').select(); try { await navigator.clipboard.writeText($('ta').value); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Press Cmd or Ctrl + C'; } setTimeout(() => { $('copy').textContent = 'Copy code'; }, 2000); };
 $('load').onclick = () => { let s = null; try { s = clean(JSON.parse(decodeURIComponent(escape(atob($('ta').value.trim()))))); } catch (e) {} if (s) { S = s; $('dlg').close(); done(); say('Fighter loaded'); } else { $('load').textContent = 'That code does not work'; setTimeout(() => { $('load').textContent = 'Load'; }, 2200); } };
 $('close').onclick = () => $('dlg').close();
@@ -289,10 +289,38 @@ function swoosh(g, [limb, from, to], x, y) {          // a trail behind a fast h
   });
   g.restore();
 }
+function ink(g, x0, y0, W, H, w, h, under) {          // hard edges and a dark outline, separately for every w by h picture
+  const d = g.getImageData(x0, y0, W, H), a = d.data, solid = new Uint8Array(W * H), line = [35, 18, 61];
+  for (let i = 0; i < solid.length; i++) solid[i] = a[i * 4 + 3] > 110 ? 1 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, near = (x % w && solid[i - 1]) || (x % w < w - 1 && solid[i + 1]) || (y % h && solid[i - W]) || (y % h < h - 1 && solid[i + W]);
+    if (!solid[i] && near) { a[i * 4] = line[0]; a[i * 4 + 1] = line[1]; a[i * 4 + 2] = line[2]; }
+    a[i * 4 + 3] = solid[i] || near ? 255 : 0;
+  }
+  if (under) { const b = under.getImageData(x0, y0, W, H).data; for (let i = 0; i < a.length; i += 4) if (!a[i + 3] && b[i + 3] > 110) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; a[i + 3] = 255; } }
+  g.putImageData(d, x0, y0);
+}
+function photos(g, y0) {                             // portraits for the select screen and the opening
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  PHOTOS.forEach(p => {
+    gamePose = p.pose; build(); root.updateMatrixWorld(true);
+    let head; root.traverse(o => { if (!head && o.userData.slot === 'head') head = o; });
+    const b = new THREE.Box3().setFromObject(head), tall = Math.min(1.5, Math.max(.8, b.max.y - b.min.y)), see = tall * p.see, wide = see * p.w / p.h, cx = (b.min.x + b.max.x) / 2, top = b.max.y + see * p.up;
+    const eye = new THREE.OrthographicCamera(cx - wide * p.cx, cx + wide * (1 - p.cx), top, top - see, .1, 60); eye.position.z = 30;
+    r.setSize(p.w * 4, p.h * 4, false); ts.add(root); r.render(ts, eye); ts.remove(root);
+    g.drawImage(r.domElement, p.x, y0, p.w, p.h); ink(g, p.x, y0, p.w, p.h, p.w, p.h);
+  });
+  r.dispose(); r.forceContextLoss();
+  const n = gameName().toUpperCase(); if (!n) return;
+  g.fillStyle = '#fff'; g.font = '900 24px Rubik,Arial,sans-serif'; g.textAlign = 'center';
+  g.save(); g.translate(NAME.x + NAME.w / 2, y0 + NAME.y + 20); g.transform(1, 0, -.25, 1, 2, 0); g.fillText(n, 0, 0, NAME.w - 14); g.restore();
+  g.save(); g.translate(TILTED.x + TILTED.w / 2, y0 + TILTED.y + TILTED.h / 2 + 8); g.transform(1, -.5, -.15, 1, 0, 0); g.fillText(n, 0, 0, TILTED.w - 14); g.restore();
+}
+const gameName = () => { const n = S.name.replace(/[^a-z0-9 ]/gi, '').trim().slice(0, 10).trim(); return /^[a-z]/i.test(n) ? n : ''; };
 function gameSheet() {                             // every game pose as small pixel-art sprites in one picture
   const { cols, rows, w, h, ox, oy, px } = SHEET, big = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   big.setSize(w * 4, h * 4, false);
-  const c = document.createElement('canvas'); c.width = cols * w; c.height = rows * h;
+  const c = document.createElement('canvas'); c.width = cols * w; c.height = rows * h + PHOTO_H;
   const g = c.getContext('2d', { willReadFrequently: true }), eye = new THREE.OrthographicCamera(-ox / px, (w - ox) / px, oy / px, (oy - h) / px, .1, 60), keep = sel;
   eye.position.z = 30; sel = ''; g.imageSmoothingQuality = 'high';
   const back = document.createElement('canvas'); back.width = c.width; back.height = c.height;
@@ -302,24 +330,20 @@ function gameSheet() {                             // every game pose as small p
     if (p.trail) swoosh(bg, p.trail, x, y);
     gamePose = p; build(); ts.add(root); big.render(ts, eye); ts.remove(root); g.drawImage(big.domElement, x, y, w, h);
   });
-  gamePose = null; sel = keep; build(); big.dispose(); big.forceContextLoss();
-  const d = g.getImageData(0, 0, c.width, c.height), a = d.data, solid = new Uint8Array(c.width * c.height), ink = [35, 18, 61];
-  for (let i = 0; i < solid.length; i++) solid[i] = a[i * 4 + 3] > 110 ? 1 : 0;
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-    const i = y * c.width + x, near = (x % w && solid[i - 1]) || (x % w < w - 1 && solid[i + 1]) || (y % h && solid[i - c.width]) || (y % h < h - 1 && solid[i + c.width]);
-    if (!solid[i] && near) { a[i * 4] = ink[0]; a[i * 4 + 1] = ink[1]; a[i * 4 + 2] = ink[2]; }
-    a[i * 4 + 3] = solid[i] || near ? 255 : 0;
-  }
-  const b = bg.getImageData(0, 0, c.width, c.height).data;
-  for (let i = 0; i < a.length; i += 4) if (!a[i + 3] && b[i + 3] > 110) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; a[i + 3] = 255; }
-  g.putImageData(d, 0, 0); return c.toDataURL('image/png');
+  big.dispose(); big.forceContextLoss();
+  ink(g, 0, 0, c.width, rows * h, w, h, bg); photos(g, rows * h);
+  gamePose = null; sel = keep; build();
+  // the fighter's code goes after the picture, so the design can always be got back
+  const png = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), v => v.charCodeAt(0));
+  return new Blob([png, '\nEDITWEIRD ' + fighterCode()], { type: 'image/png' });
 }
+const fighterCode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 $('gwho').innerHTML = CAST.map(f => `<option value="${slug(f.n)}">${f.n}</option>`).join('');
 $('game').hidden = window.self !== window.top;
 $('game').onclick = () => { $('gwho').value = S.base || 'ryu'; $('gdlg').showModal(); };
 $('gclose').onclick = () => $('gdlg').close();
 $('gsave').onclick = () => {
-  const a = document.createElement('a'); a.href = gameSheet(); const n = S.name.replace(/[^a-z0-9 ]/gi, '').trim().slice(0, 10).trim(); a.download = `editweird-${$('gwho').value}${/^[a-z]/i.test(n) ? '-' + n : ''}.png`; a.click();
+  const a = document.createElement('a'), n = gameName(); a.href = URL.createObjectURL(gameSheet()); a.download = `editweird-${$('gwho').value}${n && '-' + n}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   $('gsave').textContent = 'Saved'; setTimeout(() => { $('gsave').textContent = 'Save for game'; }, 2500);
 };
 $('png').hidden = window.self !== window.top;       // previews inside another page cannot download files

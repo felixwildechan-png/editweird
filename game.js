@@ -1,5 +1,5 @@
 // Animations for the game's sprite sheet: 32 clips of 8 frames, one clip per half row.
-// The clip order and cell size must match src/weird/weird_fighter.c in the game.
+// The clip order, cell size and PHOTOS must match src/weird/weird_fighter.c in the game.
 const SHEET = { cols: 16, rows: 16, w: 192, h: 160, ox: 96, oy: 150, px: 23.5 };   // px = pixels per unit of height
 const mix = (a, b, t) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i] || 0, t)) : typeof a === 'number' ? a + (b - a) * t : t < .5 ? a : b;
 const blend = (p, q, t) => { const o = {}; for (const k in { ...p, ...q }) o[k] = mix(k in p ? p[k] : 0, k in q ? q[k] : 0, t); if (!('lift' in p && 'lift' in q)) { delete o.lift; if (t >= .5 ? 'lift' in q : 'lift' in p) o.lift = (t >= .5 ? q : p).lift; } return o; };
@@ -63,3 +63,14 @@ const GAME_POSES = (() => {
   each(i => ({ ...flat, legL: [-.05 - [.5, .35, .15, 0, 0, 0, 0, 0][i], .15, .1, 1], lean: [.35, .2, .08, 0, 0, 0, 0, 0][i] }));                                                                                                                // 31 lying down
   return out;
 })();
+
+// Pictures below the animations, for the character select screen and the opening.
+// see: how much of the fighter is in shot, in head heights. up: where the top of the head goes. cx: where the head goes across.
+const PHOTOS = [
+  { x: 0, w: 448, h: 256, see: 1.6, up: .07, cx: .4, pose: { ...GAME_POSES[0], yaw: .75, twist: 0, armL: [-.9, .25, -1.75], armR: [-.15, .4, -.9] } },          // chest up
+  { x: 448, w: 448, h: 256, see: 1.02, up: .08, cx: .5, pose: { ...GAME_POSES[0], yaw: .7, twist: 0, nod: .06, armL: [-.2, .2, -.4], armR: [-.2, .2, -.4] } },     // face
+  { x: 896, w: 448, h: 256, see: 1.9, up: .1, cx: .4, pose: { ...GAME_POSES[92], yaw: .8, lean: .12, dx: 0 } },                                                 // throwing a punch
+  { x: 1344, w: 64, h: 48, see: 1.15, up: .05, cx: .5, pose: { ...GAME_POSES[0], yaw: .7, twist: 0, armL: [-.2, .2, -.4], armR: [-.2, .2, -.4] } },              // little face
+  { x: 1408, w: 40, h: 24, see: .95, up: .03, cx: .5, pose: { ...GAME_POSES[0], yaw: .7, twist: 0, armL: [-.2, .2, -.4], armR: [-.2, .2, -.4] } }                // tiny face
+];
+const PHOTO_H = 256, NAME = { x: 1344, y: 48, w: 128, h: 24 }, TILTED = { x: 1344, y: 72, w: 128, h: 96 };
