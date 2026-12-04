@@ -31,9 +31,10 @@ const PRESETS = [
   ['Prickly Pete', 'pumpkin', 'cactus', 'cactus', 'hook,human', 'witch', 'peg,cactus', 'boot', ['hero'], 'fight']
 ].map(p => make(...p));
 
+const slug = n => n.toLowerCase().replace(/[^a-z]/g, '');
 // Third Strike fighters become ordinary, fully editable fighters
 const STRIKE = CAST.map(f => {
-  const s = { name: f.n, pose: 'fight', p: {}, o: [] }, k = f.k || 1;
+  const s = { name: f.n, base: slug(f.n), pose: 'fight', p: {}, o: [] }, k = f.k || 1;
   const mk = (c, v) => { const [id, col] = v.split('#'); return { ...part(c + '.' + id), c: col ? '#' + col : f.skin, size: k }; };
   s.p.head = mk('head', f.head || 'face'); s.p.body = mk('body', f.body);
   PAIRS.forEach(c => { const [l, r] = (f[c] || (c === 'foot' ? 'bare' : 'human')).split(','); s.p[c + 'L'] = mk(c, l); s.p[c + 'R'] = mk(c, r || l); });
@@ -46,7 +47,7 @@ const num = v => Math.min(2, Math.max(.5, +v || 1));
 function clean(s) {                                 // never trust a pasted code
   const out = copy(PRESETS[0]), fix = (p, cat) => byId[p && p.id] && byId[p.id].cat === cat ? { id: p.id, c: /^#[0-9a-f]{6}$/i.test(p.c) ? p.c : null, size: num(p.size), wide: num(p.wide), tall: num(p.tall), off: p.off ? 1 : 0 } : null;
   if (!s || !s.p) return null;
-  out.name = String(s.name || '').slice(0, 24); out.pose = POSES[s.pose] ? s.pose : 'fight';
+  out.name = String(s.name || '').slice(0, 24); out.pose = POSES[s.pose] ? s.pose : 'fight'; out.base = CAST.some(f => slug(f.n) === s.base) ? s.base : 'ryu';
   SLOTS.forEach(k => { out.p[k] = fix(s.p[k], catOf(k)) || out.p[k]; });
   out.o = (Array.isArray(s.o) ? s.o : []).map(p => fix(p, 'other')).filter((p, i, a) => p && a.findIndex(q => q && q.id === p.id) === i).slice(0, 25);
   return out;
@@ -56,7 +57,7 @@ function clean(s) {                                 // never trust a pasted code
 const POSES = {
   stand: { n: 'Stand', armL: [-.1, .22, -.2], armR: [-.1, .22, -.2], legL: [0, .1, 0], legR: [0, .1, 0], lean: 0, yaw: 0, curl: .25 },
   fight: { n: 'Fight', armL: [-.95, .25, -1.25], armR: [-.45, .45, -1.75], legL: [-.5, .2, .55], legR: [.2, .28, .4], lean: .08, yaw: -.5, curl: 1.1 },
-  kick: { n: 'Kick', armL: [-.5, .7, -1.2], armR: [.3, .8, -.9], legL: [.12, .05, .1], legR: [-1.6, .12, .12], lean: -.28, yaw: -.75, curl: 1.1 },
+  kick: { n: 'Kick', armL: [-.5, .7, -1.2], armR: [.3, .8, -.9], legL: [.12, .05, .1], legR: [-1.6, .12, .12, 1], lean: -.28, yaw: -.75, curl: 1.1 },
   win: { n: 'Win', armL: [-2.75, .3, -.25], armR: [-2.75, .3, -.25], legL: [0, .22, 0], legR: [0, .22, 0], lean: -.06, yaw: 0, curl: .1 }
 };
 
@@ -85,7 +86,7 @@ const shadow = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowM
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; shadow.receiveShadow = true; floor.add(shadow);
 
 const selMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide });
-let root = null, torso = null, torsoY = 0;
+let root = null, torso = null, torsoY = 0, gamePose = null;
 const tint = p => p.c || byId[p.id].d;
 const ray = new THREE.Raycaster();
 function measure(g, head) {                        // lets masks, scars and clothes fit whatever is underneath
@@ -99,7 +100,7 @@ function measure(g, head) {                        // lets masks, scars and clot
 function build() {
   if (root) { scene.remove(root); root.traverse(o => { if (o.isMesh && !o.userData.line) o.material.dispose(); }); }
   root = new THREE.Group(); torso = new THREE.Group(); root.add(torso);
-  const pose = POSES[S.pose], feet = [], group = k => { const g = new THREE.Group(); g.userData.slot = k; g.visible = !(get(k) || {}).off; return g; };
+  const pose = gamePose || POSES[S.pose], feet = [], group = k => { const g = new THREE.Group(); g.userData.slot = k; g.visible = !(get(k) || {}).off; return g; };
   const draw = (k, ...a) => { const g = group(k), p = get(k); byId[p.id].f(g, tint(p), ...a); return g; };
   const extras = (g, where) => { const on = h => S.o.filter(p => byId[p.id].at === where && (byId[p.id].type === 'Hair') === h), hair = on(true);
     const wear = (ps, x) => { x.sh = byId[S.p.body.id].sh || .62; ps.forEach(p => { const e = draw('o:' + p.id, x); e.scale.set(p.size * p.wide, p.size * p.tall, p.size); g.parent.add(e); }); };
@@ -114,7 +115,7 @@ function build() {
   const H = S.p.head, hw = new THREE.Group(), hg = draw('head');
   cyl(hg, H.id === 'head.brawler' || byId[H.id].skin ? tint(H) : shade(tint(H), -.12), [0, .02, 0], [.17, .17, .17]);
   hw.add(hg); extras(hg, 'head'); hw.position.y = 1.42 * by; hw.scale.set(H.size * H.wide, H.size * H.tall, H.size); hw.rotation.y = -pose.yaw * .55; torso.add(hw);
-  torso.rotation.x = pose.lean;
+  torso.rotation.x = pose.lean; torso.position.y = pose.dy || 0;
 
   ['L', 'R'].forEach(d => {
     const s = d === 'L' ? 1 : -1;
@@ -132,12 +133,11 @@ function build() {
       [-.135, -.045, .045, .135].forEach(z => finger(-.34, z, 0, pose.curl)); finger(-.14, .18, -.75, pose.curl * .3); hand.add(fg);
     }
     const lr = pose['leg' + d], ankle = limb('leg', .78, .2, lr, .23 * bx, 0, root), fp = S.p['foot' + d], foot = new THREE.Group();
-    if (lr[0] > -1) ankle.rotation.x = -(lr[0] + lr[2]);
+    if (!lr[3]) ankle.rotation.x = -(lr[0] + lr[2]);
     foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); feet.push(foot);
   });
-  root.updateMatrixWorld(true);
-  root.position.y = -Math.min(...feet.map(f => new THREE.Box3().setFromObject(f).min.y));
-  root.rotation.y = pose.yaw; torsoY = torso.position.y; scene.add(root); mark();
+  root.rotation.set(pose.tip || 0, pose.yaw, 0, 'YXZ'); root.updateMatrixWorld(true);
+  root.position.y = -Math.min(...(pose.tip ? [root] : feet).map(f => new THREE.Box3().setFromObject(f).min.y)); torsoY = torso.position.y; scene.add(root); mark();
 }
 function mark() { root.traverse(o => { if (o.userData.line) { let g = o; while (g && !g.userData.slot) g = g.parent; o.material = g && g.userData.slot === sel ? selMat : lineMat; } }); }
 
@@ -278,6 +278,31 @@ $('code').onclick = () => { $('ta').value = btoa(unescape(encodeURIComponent(JSO
 $('copy').onclick = async () => { $('ta').select(); try { await navigator.clipboard.writeText($('ta').value); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Press Cmd or Ctrl + C'; } setTimeout(() => { $('copy').textContent = 'Copy code'; }, 2000); };
 $('load').onclick = () => { let s = null; try { s = clean(JSON.parse(decodeURIComponent(escape(atob($('ta').value.trim()))))); } catch (e) {} if (s) { S = s; $('dlg').close(); done(); say('Fighter loaded'); } else { $('load').textContent = 'That code does not work'; setTimeout(() => { $('load').textContent = 'Load'; }, 2200); } };
 $('close').onclick = () => $('dlg').close();
+function gameSheet() {                             // every game pose as small pixel-art sprites in one picture
+  const { cols, rows, w, h, ox, oy, px } = SHEET, big = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  big.setSize(w * 4, h * 4, false);
+  const c = document.createElement('canvas'); c.width = cols * w; c.height = rows * h;
+  const g = c.getContext('2d', { willReadFrequently: true }), eye = new THREE.OrthographicCamera(-ox / px, (w - ox) / px, oy / px, (oy - h) / px, .1, 60), keep = sel;
+  eye.position.z = 30; sel = ''; g.imageSmoothingQuality = 'high';
+  GAME_POSES.forEach((p, i) => { gamePose = p; build(); ts.add(root); big.render(ts, eye); ts.remove(root); g.drawImage(big.domElement, i % cols * w, Math.floor(i / cols) * h, w, h); });
+  gamePose = null; sel = keep; build(); big.dispose(); big.forceContextLoss();
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data, solid = new Uint8Array(c.width * c.height), ink = [35, 18, 61];
+  for (let i = 0; i < solid.length; i++) solid[i] = a[i * 4 + 3] > 110 ? 1 : 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const i = y * c.width + x, near = (x % w && solid[i - 1]) || (x % w < w - 1 && solid[i + 1]) || (y % h && solid[i - c.width]) || (y % h < h - 1 && solid[i + c.width]);
+    if (!solid[i] && near) { a[i * 4] = ink[0]; a[i * 4 + 1] = ink[1]; a[i * 4 + 2] = ink[2]; }
+    a[i * 4 + 3] = solid[i] || near ? 255 : 0;
+  }
+  g.putImageData(d, 0, 0); return c.toDataURL('image/png');
+}
+$('gwho').innerHTML = CAST.map(f => `<option value="${slug(f.n)}">${f.n}</option>`).join('');
+$('game').hidden = window.self !== window.top;
+$('game').onclick = () => { $('gwho').value = S.base || 'ryu'; $('gdlg').showModal(); };
+$('gclose').onclick = () => $('gdlg').close();
+$('gsave').onclick = () => {
+  const a = document.createElement('a'); a.href = gameSheet(); a.download = `editweird-${$('gwho').value}.png`; a.click();
+  $('gsave').textContent = 'Saved'; setTimeout(() => { $('gsave').textContent = 'Save for game'; }, 2500);
+};
 $('png').hidden = window.self !== window.top;       // previews inside another page cannot download files
 $('png').onclick = () => {
   const keep = sel; sel = ''; mark(); floor.visible = false; ren.render(scene, cam);
@@ -285,7 +310,7 @@ $('png').onclick = () => {
   sel = keep; mark(); floor.visible = true; say('Picture saved with a see-through background');
 };
 addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dlg').open) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dlg').open || $('gdlg').open) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); step(e.shiftKey ? 1 : -1); }
   else if (!e.metaKey && !e.ctrlKey) { const i = { 3: 0, 7: 1, 1: 2 }[e.key]; if (i !== undefined) snap(i); }   // same keys as Blender
 });
