@@ -126,11 +126,11 @@ function build() {
       end.position.y = -l; b.add(end); a.add(b); into.add(a); return end;
     };
     const wrist = limb('arm', .7, .165, pose['arm' + d], (byId[B.id].sh || .62) * bx, 1.22 * by, torso);
-    const hp = S.p['hand' + d], hand = new THREE.Group(); hand.scale.set(hp.size * hp.wide, hp.size * hp.tall, hp.size); hand.add(draw('hand' + d)); wrist.add(hand); ends['hand' + d] = hand;
+    const hp = S.p['hand' + d], hand = new THREE.Group(), hs = hp.size * (pose.big === 'hand' + d ? 1.3 : 1); hand.scale.set(hs * hp.wide, hs * hp.tall, hs); hand.add(draw('hand' + d)); wrist.add(hand); ends['hand' + d] = hand;
     if (!byId[hp.id].nf) {
       const fp = S.p['fing' + d], F = byId[fp.id], k = byId[hp.id].fk || 1, L = .13 * fp.size * fp.tall, r = .046 * fp.size * fp.wide, fg = new THREE.Group(); fg.scale.setScalar(k);
       const finger = (y, z, rx, curl) => { const a = group('fing' + d), b = new THREE.Group(); F.f(a, tint(fp), L, r, false); F.f(b, tint(fp), L, r * .92, true); a.position.set(0, y, z); a.rotation.set(rx, 0, -s * curl); b.position.y = -L * (F.k || 1); b.rotation.z = -s * curl; a.add(b); fg.add(a); };
-      [-.135, -.045, .045, .135].forEach(z => finger(-.34, z, 0, pose.curl)); finger(-.14, .18, -.75, pose.curl * .3); hand.add(fg);
+      [-.135, -.045, .045, .135].forEach(z => finger(-.34, z, 0, pose.curl)); pose.curl > .8 ? finger(-.2, .2, .35, 1.25) : finger(-.14, .18, -.75, pose.curl * .3); hand.add(fg);
     }
     const lr = pose['leg' + d], ankle = limb('leg', .78, .2, lr, .23 * bx, 0, root), fp = S.p['foot' + d], foot = new THREE.Group();
     if (!lr[3]) ankle.rotation.x = -(lr[0] + lr[2]);
@@ -280,11 +280,11 @@ $('copy').onclick = async () => { $('ta').select(); try { await navigator.clipbo
 $('load').onclick = () => { let s = null; try { s = clean(JSON.parse(decodeURIComponent(escape(atob($('ta').value.trim()))))); } catch (e) {} if (s) { S = s; $('dlg').close(); done(); say('Fighter loaded'); } else { $('load').textContent = 'That code does not work'; setTimeout(() => { $('load').textContent = 'Load'; }, 2200); } };
 $('close').onclick = () => $('dlg').close();
 function swoosh(g, [limb, from, to], x, y) {          // a trail behind a fast hand or foot
-  const { w, h, ox, oy, px } = SHEET, pts = [];
-  for (let i = 0; i <= 8; i++) { gamePose = blend(from, to, .25 + i / 8 * .75); build(); root.updateMatrixWorld(true); const v = new THREE.Box3().setFromObject(ends[limb]).getCenter(V(0, 0, 0)); pts.push([x + ox + v.x * px, y + oy - v.y * px]); }
+  const { w, h, ox, oy, px } = SHEET, pts = [], n = 14, fist = limb.startsWith('hand');
+  for (let i = 0; i <= n; i++) { gamePose = blend(from, to, i / n); build(); root.updateMatrixWorld(true); const v = new THREE.Box3().setFromObject(ends[limb]).getCenter(V(0, 0, 0)); pts.push([x + ox + v.x * px, y + oy - v.y * px]); }
   g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, h - 2); g.clip();
-  [['#ffc914', 11], ['#fffbe0', 6]].forEach(([c, r]) => {
-    const l = [], m = []; pts.forEach(([a, b], i) => { const [p, q] = [pts[Math.max(0, i - 1)], pts[Math.min(8, i + 1)]], n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = r * i / 16; l.push([a - (q[1] - p[1]) / n * t, b + (q[0] - p[0]) / n * t]); m.unshift([a + (q[1] - p[1]) / n * t, b - (q[0] - p[0]) / n * t]); });
+  (fist ? [['#ff8a1f', 13], ['#ffc914', 10], ['#fffbe0', 6]] : [['#ffc914', 11], ['#fffbe0', 6]]).forEach(([c, r]) => {
+    const l = [], m = []; pts.forEach(([a, b], i) => { const [p, q] = [pts[Math.max(0, i - 1)], pts[Math.min(n, i + 1)]], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, t = r * i / n / (fist ? 1 : 2); l.push([a - (q[1] - p[1]) / d * t, b + (q[0] - p[0]) / d * t]); m.unshift([a + (q[1] - p[1]) / d * t, b - (q[0] - p[0]) / d * t]); });
     g.fillStyle = c; g.beginPath(); [...l, ...m].forEach(p => g.lineTo(...p)); g.fill();
   });
   g.restore();

@@ -16,10 +16,18 @@ const GAME_POSES = (() => {
   const air = pose(base, { legL: [-1.15, .12, 1.6, 1], legR: [-.35, .14, 1.3, 1], lean: .12, dx: 0, lift: 1.5 });
   // play a list of [frame, pose] with smooth movement in between
   const keys = list => each(i => { let n = list.findIndex(k => k[0] >= i); if (n < 0) return list[list.length - 1][1]; if (!n) return list[0][1]; const [a, p] = list[n - 1], [b, q] = list[n], t = (i - a) / (b - a); return blend(p, q, t * t * (3 - 2 * t)); });
+  // point an arm straight at the opponent whatever the body is doing (up: how far above level, in radians)
+  const reach = (p, arm, up, elbow = -.03) => {
+    const turn = (x, z, a) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)], l = p.lean || 0;
+    let [x, z] = turn(Math.cos(up), 0, p.yaw), y = Math.sin(up);
+    [y, z] = [y * Math.cos(l) + z * Math.sin(l), z * Math.cos(l) - y * Math.sin(l)]; [x, z] = turn(x, z, p.twist || 0);
+    return { ...p, [arm]: [Math.atan2(-z, -y), Math.asin(x) * (arm === 'armL' ? 1 : -1), elbow] };
+  };
   // attack: frames 0-2 wind up, 3-4 hit, 5-7 return
   const hit = (from, wind, strike, limb, after) => {
-    const w = pose(from, wind), s = pose(from, strike), f = after ? pose(s, after) : blend(s, from, -.04);
-    out.push(blend(from, w, .55), w, blend(w, s, .3), { ...s, trail: [limb, w, s] }, f, blend(f, from, .3), blend(f, from, .65), blend(f, from, .92));
+    const w = pose(from, wind); let s = pose(from, strike), big; if ('aim' in strike) { s = reach(s, limb.replace('hand', 'arm'), strike.aim); big = limb; delete s.aim; }
+    const f = after ? pose(s, after) : blend(s, from, -.04);
+    out.push(blend(from, w, .55), w, blend(w, s, .3), { ...s, big, trail: [limb, w, s] }, { ...f, big }, blend(f, from, .3), blend(f, from, .65), blend(f, from, .92));
   };
   each(i => { const s = Math.sin(i / 8 * TAU), c = Math.cos(i / 8 * TAU); return pose(base, { ...feet(.5, -.5, 1.4 + s * .055, c * .05), armL: [-1.05 + c * .09, .2, -1.35 - s * .08], armR: [-.65 - c * .08, .3, -1.8 + s * .08], lean: .1 + c * .03 }); });                          // 0 idle
   each(i => { const t = i / 8 * TAU, st = a => [Math.cos(a) * .52, Math.max(0, -Math.sin(a)) * .34], [a, u] = st(t), [b, v] = st(t + Math.PI), h = 1.43 + Math.cos(t * 2) * -.04; return pose(base, { legL: foot(a, h, u), legR: foot(b, h, v), armL: [-1.0 - b * .25, .2, -1.35], armR: [-.65 - a * .25, .3, -1.75], twist: -.2 + a * .25 }); });   // 1 walk
@@ -31,18 +39,18 @@ const GAME_POSES = (() => {
   const cover = { armL: [-1.65, -.1, -1.45], armR: [-1.5, -.12, -1.6] };
   keys([[0, blend(base, pose(base, { ...cover }), .6)], [1, pose(base, { ...cover, ...feet(.5, -.6, 1.3, -.25), lean: -.22 })], [7, pose(base, { ...cover, ...feet(.5, -.55, 1.36, -.08), lean: -.08 })]]);                                       // 7 block
   keys([[0, blend(low, pose(low, { ...cover }), .6)], [1, pose(low, { ...cover, ...feet(.5, -.5, .74, -.2), lean: .08 })], [7, pose(low, { ...cover, lean: .2 })]]);                                                                            // 8 crouching block
-  hit(base, { armL: [-.75, .25, -2.1], twist: .15 }, { armL: [-1.56, .02, -.04], twist: -.6, ...feet(.6, -.5, 1.38, .2), lean: .16 }, 'handL');                                                                                                 // 9 jab
-  hit(base, { armR: [-.2, .8, -1.9], twist: -.7, ...feet(.5, -.5, 1.36, -.12) }, { armR: [-1.55, -.2, -.7], twist: .95, ...feet(.65, -.5, 1.32, .35), lean: .2, armL: [-.6, .3, -1.9] }, 'handR', { twist: 1.2 });                                // 10 hook
-  hit(base, { armR: [.5, .35, -2.0], twist: -.85, ...feet(.5, -.55, 1.28, -.25), lean: -.05 }, { armR: [-1.6, -.04, -.02], twist: .95, ...feet(.95, -.75, 1.12, .5), lean: .3, armL: [-.1, .45, -2.0] }, 'handR');                                // 11 straight
+  hit(base, { armL: [-.5, .2, -2.3], twist: .25, ...feet(.5, -.5, 1.36, -.12) }, { aim: .02, twist: -.75, yaw: 1.2, ...feet(.8, -.6, 1.3, .35), lean: .16, armR: [-.9, .15, -2.1] }, 'handL');   // 9 jab
+  hit(base, { armR: [-.75, .75, -2.35], twist: -.85, ...feet(.5, -.5, 1.32, -.2) }, { aim: .08, twist: .8, ...feet(.85, -.7, 1.24, .45), lean: .2, armL: [-.8, .2, -2.2] }, 'handR');   // 10 cross
+  hit(base, { armR: [-2.5, .75, -1.5], twist: -1.1, ...feet(.4, -.65, 1.2, -.4), lean: -.22 }, { aim: -.12, twist: 1.05, ...feet(1.2, -.95, .98, .75), lean: .42, armL: [.35, .5, -1.6] }, 'handR');   // 11 haymaker
   const chamber = [-1.55, .1, 2.1, 1];
   hit(base, { legL: foot(0, 1.5), legR: [-1.1, .1, 1.6, 1], lean: 0 }, { legL: foot(-.1, 1.48), legR: [-1.12, .06, .06, 1], lean: -.1, dx: .25 }, 'footR');                                                                                     // 12 low kick
   hit(base, { legL: foot(0, 1.5), legR: chamber, lean: -.15, yaw: .7 }, { legL: foot(-.2, 1.48), legR: [-1.65, .06, .03, 1], lean: -.38, dx: .35, yaw: 1.3, armR: [.35, .5, -.9] }, 'footR');                                                    // 13 side kick
   hit(base, { legL: foot(0, 1.45), legR: [-.6, .5, 1.9, 1], lean: .1, yaw: .1, twist: -.5 }, { legL: foot(-.2, 1.5), legR: [-2.2, .06, .02, 1], lean: -.6, dx: .35, yaw: 1.35, armR: [.6, .6, -.5], armL: [-.5, .7, -1.2] }, 'footR', { yaw: 1.7 });   // 14 high kick
-  hit(low, { armL: [-.8, .25, -2.1] }, { armL: [-1.75, .02, -.04], twist: -.65, ...feet(.6, -.42, .78, .2) }, 'handL');                                                                                                                         // 15 crouching jab
+  hit(low, { armL: [-.5, .2, -2.3], twist: .2 }, { aim: .02, twist: -.75, yaw: 1.2, ...feet(.7, -.42, .78, .3), lean: .2, armR: [-.9, .15, -2.1] }, 'handL');   // 15 crouching jab
   hit(low, { armR: [.2, .3, -1.4], twist: -.7, ...feet(.5, -.42, .66) }, { armR: [-2.85, .05, -.15], twist: .9, ...feet(.5, -.45, 1.45, .2), lean: -.12, armL: [-.4, .4, -1.9] }, 'handR');                                                       // 16 rising punch
   hit(low, { legR: [-1.7, .1, 2.2, 1], legL: foot(-.1, .72), lean: .1 }, { legL: foot(-.25, .7), legR: [-1.2, .05, .04, 1], lean: -.08, dx: .2 }, 'footR');                                                                                     // 17 crouching kick
   hit(low, { legL: foot(-.1, .68), legR: [-1.0, .7, 1.2, 1], yaw: -.5, lean: .3 }, { legL: foot(-.3, .62), legR: [-1.25, .05, .02, 1], lean: -.25, dx: .45, yaw: 1.25, armR: [.7, .5, -.2], armL: [-.8, .6, -.8] }, 'footR', { yaw: 1.7 });     // 18 sweep
-  hit(air, { armR: [.3, .5, -1.9], twist: -.7 }, { armR: [-1.05, .02, -.04], twist: .9, lean: .45 }, 'handR');                                                                                                                                  // 19 jumping punch
+  hit(air, { armR: [-2.5, .6, -1.5], twist: -.9, lean: -.1 }, { aim: -.6, twist: .95, lean: .4, armL: [.2, .6, -1.4], legR: [.15, .14, 1.5, 1] }, 'handR');   // 19 jumping punch
   hit(air, { legR: [-1.6, .1, 2.1, 1] }, { legR: [-1.12, .06, .03, 1], legL: [-1.2, .15, 2.1, 1], lean: -.05, armL: [-.8, .7, -.9], armR: [.4, .7, -.7] }, 'footR');                                                                              // 20 jumping kick
   const cup = { armL: [-.2, -.35, -1.75], armR: [.35, .05, -1.75], twist: .85, ...feet(.55, -.55, 1.18, -.3), lean: .12, curl: .3 }, push = { armL: [-1.5, -.1, -.08], armR: [-1.5, -.1, -.08], twist: 0, ...feet(.95, -.8, 1.0, .45), lean: .22, curl: .05 };
   keys([[0, blend(base, pose(base, cup), .6)], [2, pose(base, cup)], [3, pose(base, { ...push, lean: .32 })], [4, pose(base, push)], [7, blend(pose(base, push), base, .85)]]);                                                                    // 21 fireball
