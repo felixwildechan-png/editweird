@@ -166,6 +166,32 @@ other('wings', 'Extras', 'Wings', '#ffffff', 'angel bird fly', 'body', (g, c, x)
 other('tail', 'Extras', 'Dragon tail', '#4ecb5c', 'lizard monkey', 'body', (g, c, x) => { for (let i = 0; i < 9; i++) { ball(g, c, [Math.sin(i * .5) * .16, .05 - i * .05 + i * i * .013, -.28 - i * .12], .17 - i * .014); if (i % 2) cone(g, '#ffcf24', [Math.sin(i * .5) * .16, .22 - i * .06 + i * i * .013, -.28 - i * .12], [.04, .08, .06]); } });
 other('chain', 'Extras', 'Gold chain', '#ffcf24', 'necklace bling', 'body', (g, c, x) => { for (let i = 0; i < 11; i++) { const a = (i / 10 - .5) * 2, px = a * .3, py = 1.02 + a * a * .28; ball(g, c, [px, py, x.front(px, py) + .04], .05, null, .012); } });
 
+// Powers glow: they ignore the lights. Flames point up whichever way the hand turns, and flicker (see build in app.js).
+let flameStep = 0;                                 // changes every time a fighter is built, so each picture of a move has different flames
+const lit = (g, ge, c, p, s, o = 1, r) => {
+  const m = new THREE.Mesh(ge, new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o === 1, blending: o < 1 ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  m.position.set(...p); m.scale.set(...(typeof s === 'number' ? [s, s, s] : s)); m.rotation.set(...(r || [0, 0, 0])); g.add(m); return m;
+};
+function flames(g, c) {
+  const f = new THREE.Group(), rnd = i => { const v = Math.sin(flameStep * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+  f.position.y = -.26; f.userData.upright = true; g.add(f);
+  const tongue = (col, n, r, h, o, k) => { for (let i = 0; i < n; i++) {
+    const a = (i + rnd(k + i) * .6) / n * Math.PI * 2, d = r * (.4 + rnd(k + i + 20) * .6), hh = h * (.7 + rnd(k + i + 40) * .6);
+    lit(f, cylGeo(.02), col, [Math.cos(a) * d, hh * .55, Math.sin(a) * d], [r * .55, hh, r * .55], o, [Math.sin(a) * .25, 0, -Math.cos(a) * .25]).userData.flick = { y: hh, ph: rnd(k + i + 60) * 9 };
+  } };
+  lit(f, ballGeo(), c, [0, 0, 0], .32, .45);
+  tongue(c, 8, .2, .34, 1, 0);
+  tongue(shade(c, .45), 6, .13, .26, 1, 100);
+  tongue('#fff2b0', 4, .07, .18, 1, 200);
+}
+other('redeyes', 'Powers', 'Glowing red eyes', '#ff2030', 'glow laser evil angry power', 'head', (g, c, x) => two(s => {
+  const z = x.front(s * .16, .65) + .015;
+  lit(g, ballGeo(), c, [s * .16, .65, z], [.11, .085, .04]);
+  lit(g, ballGeo(), shade(c, .75), [s * .16, .65, z + .03], [.05, .04, .02]);
+  lit(g, ballGeo(), c, [s * .16, .65, z + .03], .24, .6);
+}));
+other('firefists', 'Powers', 'Fire fists', '#ff6a1a', 'flame flaming burning hands punch power', 'hand', (g, c) => flames(g, c));
+
 // ---------- parts made for the Third Strike fighters ----------
 const halfGeo = s => geo('half' + s, () => new THREE.SphereGeometry(1, 20, 20, s * Math.PI / 2, Math.PI));   // s -1 is the fighter's right half, 1 the left
 function face(g, c, skull) {

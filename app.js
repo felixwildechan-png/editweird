@@ -86,6 +86,7 @@ const shadow = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowM
 shadow.rotation.x = -Math.PI / 2; shadow.position.y = .012; shadow.receiveShadow = true; floor.add(shadow);
 
 const selMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide });
+let flick = [];
 let root = null, torso = null, torsoY = 0, gamePose = null, ends = {};
 const tint = p => p.c || byId[p.id].d;
 const ray = new THREE.Raycaster();
@@ -98,6 +99,7 @@ function measure(g, head) {                        // lets masks, scars and clot
   return { front, w: a.w, d: a.d, cz: a.cz, w2: b.w, d2: b.d, top: tops.length ? Math.max(...tops.map(t => t.y)) + .02 : 1 };
 }
 function build() {
+  flameStep++;
   if (root) { scene.remove(root); root.traverse(o => { if (o.isMesh && !o.userData.line) o.material.dispose(); }); }
   root = new THREE.Group(); torso = new THREE.Group(); root.add(torso);
   const pose = gamePose || POSES[S.pose], feet = [], group = k => { const g = new THREE.Group(); g.userData.slot = k; g.visible = !(get(k) || {}).off; return g; };
@@ -127,6 +129,7 @@ function build() {
     };
     const wrist = limb('arm', .7, .165, pose['arm' + d], (byId[B.id].sh || .62) * bx, 1.22 * by, torso);
     const hp = S.p['hand' + d], hand = new THREE.Group(), hs = hp.size * (pose.big === 'hand' + d ? 1.3 : 1); hand.scale.set(hs * hp.wide, hs * hp.tall, hs); hand.add(draw('hand' + d)); wrist.add(hand); ends['hand' + d] = hand;
+    S.o.filter(p => byId[p.id].at === 'hand').forEach(p => { const e = draw('o:' + p.id); e.scale.setScalar(p.size); hand.add(e); });
     if (!byId[hp.id].nf) {
       const fp = S.p['fing' + d], F = byId[fp.id], k = byId[hp.id].fk || 1, L = .13 * fp.size * fp.tall, r = .046 * fp.size * fp.wide, fg = new THREE.Group(); fg.scale.setScalar(k);
       const finger = (y, z, rx, curl) => { const a = group('fing' + d), b = new THREE.Group(); F.f(a, tint(fp), L, r, false); F.f(b, tint(fp), L, r * .92, true); a.position.set(0, y, z); a.rotation.set(rx, 0, -s * curl); b.position.y = -L * (F.k || 1); b.rotation.z = -s * curl; a.add(b); fg.add(a); };
@@ -137,6 +140,8 @@ function build() {
     foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); feet.push(foot); ends['foot' + d] = foot;
   });
   root.rotation.set(pose.tip || 0, pose.yaw, 0, 'YXZ'); root.updateMatrixWorld(true);
+  flick = []; const q = new THREE.Quaternion();
+  root.traverse(o => { if (o.userData.upright) { o.parent.getWorldQuaternion(q); o.quaternion.copy(q.invert()); } if (o.userData.flick) flick.push(o); });
   root.position.y = 'lift' in pose ? pose.lift : -Math.min(...(pose.tip ? [root] : feet).map(f => new THREE.Box3().setFromObject(f).min.y));
   root.position.x = (pose.dx || 0) * Math.sin(pose.yaw); torsoY = torso.position.y; scene.add(root); mark();
 }
@@ -170,7 +175,8 @@ cv.onpointerup = e => {
 };
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
 const size = new ResizeObserver(() => { W = view.clientWidth || 1; Hh = view.clientHeight || 1; ren.setSize(W, Hh, false); cam.aspect = W / Hh; cam.updateProjectionMatrix(); aim(); });
-const tick = t => { if (!calm && torso) torso.position.y = torsoY + Math.sin(t / 420) * .018; ren.render(scene, cam); requestAnimationFrame(tick); };
+const tick = t => { if (!calm && torso) torso.position.y = torsoY + Math.sin(t / 420) * .018;
+  if (!calm) flick.forEach(o => { o.scale.y = o.userData.flick.y * (.75 + .3 * Math.sin(t / 60 + o.userData.flick.ph) + .15 * Math.sin(t / 23 + o.userData.flick.ph * 3)); }); ren.render(scene, cam); requestAnimationFrame(tick); };
 
 // ---------- little pictures of each part ----------
 const pics = {}; let queue = [];
