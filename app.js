@@ -137,7 +137,7 @@ function build() {
     }
     const lr = pose['leg' + d], ankle = limb('leg', .78, .2, lr, .23 * bx, 0, root), fp = S.p['foot' + d], foot = new THREE.Group();
     if (!lr[3]) ankle.rotation.x = -(lr[0] + lr[2]);
-    foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); feet.push(foot); ends['foot' + d] = foot;
+    foot.scale.set(fp.size * fp.wide, fp.size, fp.size * fp.tall); foot.add(draw('foot' + d)); ankle.add(foot); S.o.filter(p => byId[p.id].at === 'foot').forEach(p => { const e = draw('o:' + p.id); e.scale.setScalar(p.size); foot.add(e); }); feet.push(foot); ends['foot' + d] = foot;
   });
   root.rotation.set(pose.tip || 0, pose.yaw, 0, 'YXZ'); root.updateMatrixWorld(true);
   flick = []; const q = new THREE.Quaternion();

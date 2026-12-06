@@ -125,6 +125,7 @@ add('fing', 'chips', 'Chips', '#ffd02e', 'fries food potato', (g, c, L, r) => bo
 
 // ---------- feet: ankle at y = 0, the sole is near y = -0.22 ----------
 add('foot', 'bare', 'Bare foot', SKIN, 'human toes normal', (g, c) => { box(g, c, [0, -.1, .12], [.16, .12, .3]); for (let i = 0; i < 5; i++) ball(g, c, [(i - 2) * .07, -.15, .43], [.045, .06, .07], null, .012); });
+add('foot', 'sandal', 'Sandals', '#b5652d', 'shoes flip flops geta summer', (g, c) => { box(g, SKIN, [0, -.1, .12], [.15, .1, .29]); for (let i = 0; i < 5; i++) ball(g, SKIN, [(i - 2) * .065, -.14, .4], [.04, .05, .06], null, .012); box(g, c, [0, -.21, .13], [.18, .035, .33]); box(g, c, [0, -.05, .2], [.16, .03, .04], null, .012); box(g, c, [0, -.07, -.05], [.16, .03, .04], null, .012); });
 add('foot', 'trainer', 'Trainers', '#f0304e', 'sneaker shoe sport', (g, c) => { box(g, c, [0, -.06, .1], [.19, .14, .32]); box(g, '#ffffff', [0, -.18, .11], [.21, .06, .36]); for (let i = 0; i < 3; i++) box(g, '#ffffff', [0, .06 - i * .015, .16 + i * .08], [.1, .015, .02], null, 0); });
 add('foot', 'boot', 'Stomper boots', '#4a3b8f', 'shoe army heavy', (g, c) => { cyl(g, c, [0, .1, 0], [.2, .2, .2]); box(g, c, [0, -.09, .13], [.2, .13, .32]); box(g, INK, [0, -.2, .12], [.22, .06, .36]); two(s => ball(g, '#ffcf24', [s * .12, .05, .18], .04, null, .01)); });
 add('foot', 'talon', 'Talons', '#ff9d1e', 'bird chicken claw', (g, c) => { [-.5, 0, .5].forEach(a => { pill(g, c, [Math.sin(a) * .2, -.15, Math.cos(a) * .2], .05, .42, [Math.PI / 2, 0, -a]); cone(g, INK, [Math.sin(a) * .44, -.16, Math.cos(a) * .44], [.04, .08, .04], [Math.PI / 2, 0, -a], 0); }); pill(g, c, [0, -.15, -.12], .05, .28, [Math.PI / 2, 0, 0]); ball(g, c, [0, -.06, 0], .1); });
@@ -191,6 +192,12 @@ other('redeyes', 'Powers', 'Glowing red eyes', '#ff2030', 'glow laser evil angry
   lit(g, ballGeo(), c, [s * .16, .65, z + .03], .24, .6);
 }));
 other('firefists', 'Powers', 'Fire fists', '#ff6a1a', 'flame flaming burning hands punch power', 'hand', (g, c) => flames(g, c));
+other('kbelt', 'Clothes', 'Karate belt', '#2f7fd0', 'sash blue black brown', 'body', (g, c, x) => { box(g, c, [0, .37, 0], [x.w + .05, .075, x.d + .1]); ball(g, c, [.1, .37, x.d + .12], [.08, .06, .05]); [[.05, -.25], [.15, .3]].forEach(([px, r]) => box(g, c, [px, .18, x.d + .13], [.055, .19, .03], [0, 0, r])); });
+other('gitrim', 'Clothes', 'Trimmed jacket', '#f6efdc', 'gi karate judo training top brown', 'body', (g, c, x) => { box(g, c, [0, .86, 0], [x.w + .05, .52, x.d + .05]); two(s => box(g, '#9a5a2a', [s * .13, 1.0, x.d + .07], [.05, .4, .03], [0, 0, s * -.35], 0)); box(g, '#9a5a2a', [0, .4, x.d + .07], [.07, .06, .03], null, 0); });
+other('tails', 'Hats', 'Long headband', '#e98a2c', 'karate ribbon tails flowing', 'head', (g, c, x) => { box(g, c, [0, .84, x.cz], [x.w2 + .03, .075, x.d2 + .03]); ball(g, c, [0, .82, x.cz - x.d2 - .06], .07); [[.06, .55, .5], [-.05, .7, .35]].forEach(([px, py, r], i) => { for (let k = 0; k < 4; k++) box(g, c, [px + k * .02, py - k * .05 + i * .1, x.cz - x.d2 - .2 - k * .16], [.07 - k * .008, .025, .1], [r - k * .08, 0, 0]); }); });
+other('brighteyes', 'Extras', 'Bright eyes', '#1fb5b0', 'anime big eye colour color blue green', 'head', (g, c, x) => two(s => { const z = x.front(s * .14, .58) + .01; ball(g, '#ffffff', [s * .14, .58, z], [.1, .11, .04], null, .016); ball(g, c, [s * .13, .57, z + .03], [.065, .08, .02], null, 0); ball(g, INK, [s * .13, .57, z + .045], [.03, .04, .01], null, 0); ball(g, '#ffffff', [s * .11, .61, z + .055], .015, null, 0); }));
+other('wraps', 'Clothes', 'Wrist wraps', '#f4f1e8', 'bandage tape wrap hands', 'hand', (g, c) => { for (let i = 0; i < 3; i++) cyl(g, c, [0, -.02 + i * .07, 0], [.19, .035, .17]); });
+other('ankles', 'Clothes', 'Ankle wraps', '#d9dde6', 'bandage tape wrap feet legs', 'foot', (g, c) => { for (let i = 0; i < 3; i++) cyl(g, c, [0, .1 + i * .07, 0], [.17, .035, .17]); });
 
 // ---------- parts made for the Third Strike fighters ----------
 const halfGeo = s => geo('half' + s, () => new THREE.SphereGeometry(1, 20, 20, s * Math.PI / 2, Math.PI));   // s -1 is the fighter's right half, 1 the left
