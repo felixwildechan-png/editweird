@@ -192,6 +192,16 @@ other('redeyes', 'Powers', 'Glowing red eyes', '#ff2030', 'glow laser evil angry
   lit(g, ballGeo(), shade(c, .75), [s * .16, .65, z + .03], [.05, .04, .02]);
   lit(g, ballGeo(), c, [s * .16, .65, z + .03], .16, .45);
 }));
+other('blazeeyes', 'Powers', 'Blazing eyes', '#ff2030', 'glow eye trails streaks red evil angry power rage', 'head', (g, c, x) => two(s => {
+  const z = x.front(s * .16, .65) + .015;
+  lit(g, ballGeo(), c, [s * .16, .65, z], [.1, .065, .04]);
+  lit(g, ballGeo(), '#fff3b0', [s * .16, .65, z + .03], [.045, .035, .02]);
+  lit(g, ballGeo(), c, [s * .16, .65, z + .03], .15, .45);
+  for (let k = 0; k < 7; k++) {                    // a streak of light trailing back from each eye, thinning as it goes
+    const t = k / 6, px = s * (.24 + t * .55), py = .68 + t * .18 + Math.sin(t * 3) * .05, pz = z - .05 - t * .5;
+    lit(g, boxGeo(), k < 2 ? shade(c, .3) : c, [px, py, pz], [.1, .045 * (1 - t * .7), .05], k < 5 ? 1 : .7, [0, -s * .7, s * (.35 + t * .3)]);
+  }
+}));
 other('firefists', 'Powers', 'Fire fists', '#ff6a1a', 'flame flaming burning hands punch power', 'hand', (g, c) => flames(g, c));
 other('mane', 'Hair', 'Shaggy mane', '#4a5062', 'fur wolf lion beast werewolf wild', 'head', (g, c, x) => { for (let i = 0; i < 14; i++) { const a = -2.2 + i / 13 * 4.4, r = .4; cone(g, i % 2 ? c : shade(c, .15), [Math.sin(a) * r, .55 + Math.cos(a) * r * .9, -.1 - Math.abs(Math.cos(a)) * .05], [.1, .22, .08], [0, 0, -a]); } for (let i = 0; i < 5; i++) cone(g, c, [(i - 2) * .12, x.top - .02, -.15], [.09, .2, .09], [-.5, 0, (i - 2) * .3]); });
 other('fur', 'Extras', 'Fur tufts', '#4a5062', 'shaggy wolf werewolf beast hairy shoulders', 'body', (g, c, x) => two(s => { for (let i = 0; i < 5; i++) cone(g, i % 2 ? c : shade(c, .15), [s * (x.sh - .1 + i * .06), 1.42 - i * .07, -.05 + i * .03], [.09, .22, .08], [0, 0, -s * (.4 + i * .25)]); for (let i = 0; i < 3; i++) cone(g, shade(c, .3), [s * (.12 + i * .1), 1.3 - i * .05, x.d + .05], [.06, .14, .05], [Math.PI - .3, 0, s * .2]); }));
