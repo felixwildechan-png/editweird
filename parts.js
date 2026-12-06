@@ -85,6 +85,7 @@ add('head', 'alien', 'Alien', '#b6f06a', 'space ufo martian', (g, c) => { ball(g
 add('head', 'tv', 'Telly', '#ff5d8f', 'television screen retro box', (g, c) => { box(g, c, [0, .55, 0], [.56, .44, .36]); box(g, '#16c7c0', [-.08, .55, .32], [.38, .33, .07]); two(s => box(g, INK, [-.08 + s * .14, .64, .39], [.04, .09, .02], null, 0)); box(g, INK, [-.08, .4, .39], [.15, .03, .02], null, 0); ball(g, '#ffe14d', [.42, .72, .36], .06); ball(g, '#ffe14d', [.42, .52, .36], .06); two(s => cyl(g, INK, [s * .16, 1.16, 0], [.02, .22, .02], [0, 0, -s * .55], 1, 0)); });
 add('head', 'toast', 'Toast', '#e6a34c', 'bread food breakfast', (g, c) => { box(g, shade(c, -.35), [0, .5, 0], [.42, .45, .15]); two(s => ball(g, shade(c, -.35), [s * .2, .88, 0], [.3, .2, .15])); box(g, '#ffe2a3', [0, .5, .06], [.36, .38, .12], null, 0); two(s => ball(g, '#ffe2a3', [s * .19, .86, .06], [.24, .14, .115], null, 0)); eyes(g, .15, .62, .18, .08); ball(g, '#a3173f', [0, .35, .18], [.12, .07, .03], null, 0); });
 add('head', 'bull', 'Bull', '#a8552f', 'cow horns animal minotaur', (g, c) => { ball(g, c, [0, .6, 0], [.42, .48, .42]); ball(g, '#f7b7a3', [0, .33, .36], [.3, .2, .2]); two(s => { ball(g, INK, [s * .1, .35, .55], .04, null, 0); cone(g, BONE, [s * .52, .98, 0], [.1, .28, .1], [0, 0, -s * .75]); ball(g, c, [s * .46, .7, 0], [.16, .08, .06], [0, 0, s * -.3]); }); ring(g, '#ffcf24', [0, .23, .55], .08, null, .2, .01); eyes(g, .19, .72, .34, .08); brows(g, .19, .84, .39); });
+add('head', 'wolf', 'Wolf', '#5b6275', 'werewolf dog fox beast animal monster', (g, c) => { ball(g, c, [0, .6, -.04], [.38, .42, .38]); ball(g, c, [0, .43, .36], [.19, .15, .3]); ball(g, '#e4e7ee', [0, .32, .34], [.17, .09, .24]); ball(g, INK, [0, .5, .64], [.07, .05, .05], null, 0); teeth(g, .33, .55, .06, 2); two(s => { cone(g, c, [s * .24, 1.02, -.08], [.11, .3, .07], [0, 0, -s * .3]); cone(g, '#e4e7ee', [s * .24, .98, -.02], [.05, .17, .02], [0, 0, -s * .3], 0); cone(g, '#e4e7ee', [s * .34, .36, .14], [.06, .12, .05], [0, 0, s * 2.5], .012); }); eyes(g, .15, .66, .32, .06); brows(g, .16, .74, .36, INK, .12); });
 
 // ---------- bodies: hips at y = 0, shoulders near y = 1.25 ----------
 const shorts = (g, c) => box(g, c, [0, .04, 0], [.39, .22, .27]);
@@ -189,7 +190,7 @@ other('redeyes', 'Powers', 'Glowing red eyes', '#ff2030', 'glow laser evil angry
   const z = x.front(s * .16, .65) + .015;
   lit(g, ballGeo(), c, [s * .16, .65, z], [.11, .085, .04]);
   lit(g, ballGeo(), shade(c, .75), [s * .16, .65, z + .03], [.05, .04, .02]);
-  lit(g, ballGeo(), c, [s * .16, .65, z + .03], .24, .6);
+  lit(g, ballGeo(), c, [s * .16, .65, z + .03], .16, .45);
 }));
 other('firefists', 'Powers', 'Fire fists', '#ff6a1a', 'flame flaming burning hands punch power', 'hand', (g, c) => flames(g, c));
 other('kbelt', 'Clothes', 'Karate belt', '#2f7fd0', 'sash blue black brown', 'body', (g, c, x) => { box(g, c, [0, .37, 0], [x.w + .05, .075, x.d + .1]); ball(g, c, [.1, .37, x.d + .12], [.08, .06, .05]); [[.05, -.25], [.15, .3]].forEach(([px, r]) => box(g, c, [px, .18, x.d + .13], [.055, .19, .03], [0, 0, r])); });
