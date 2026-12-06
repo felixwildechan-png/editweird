@@ -47,7 +47,7 @@ const num = v => Math.min(2, Math.max(.5, +v || 1));
 function clean(s) {                                 // never trust a pasted code
   const out = copy(PRESETS[0]), fix = (p, cat) => byId[p && p.id] && byId[p.id].cat === cat ? { id: p.id, c: /^#[0-9a-f]{6}$/i.test(p.c) ? p.c : null, size: num(p.size), wide: num(p.wide), tall: num(p.tall), off: p.off ? 1 : 0 } : null;
   if (!s || !s.p) return null;
-  out.name = String(s.name || '').slice(0, 24); out.pose = POSES[s.pose] ? s.pose : 'fight'; out.base = CAST.some(f => slug(f.n) === s.base) ? s.base : 'ryu';
+  out.name = String(s.name || '').slice(0, 24); out.pose = POSES[s.pose] ? s.pose : 'fight'; out.base = CAST.some(f => slug(f.n) === s.base) ? s.base : 'ryu'; out.px = s.px ? 1 : 0;
   SLOTS.forEach(k => { out.p[k] = fix(s.p[k], catOf(k)) || out.p[k]; });
   out.o = (Array.isArray(s.o) ? s.o : []).map(p => fix(p, 'other')).filter((p, i, a) => p && a.findIndex(q => q && q.id === p.id) === i).slice(0, 25);
   return out;
@@ -306,6 +306,13 @@ function ink(g, x0, y0, W, H, w, h, under) {          // hard edges and a dark o
   if (under) { const b = under.getImageData(x0, y0, W, H).data; for (let i = 0; i < a.length; i += 4) if (!a[i + 3] && b[i + 3] > 110) { a[i] = b[i]; a[i + 1] = b[i + 1]; a[i + 2] = b[i + 2]; a[i + 3] = 255; } }
   g.putImageData(d, x0, y0);
 }
+function chunky(g, x0, y0, W, H, w, h, k, under) {  // pixel art: k by k blocks, fewer colours, and the outline drawn at block size
+  const small = (src) => { const c = document.createElement('canvas'); c.width = W / k; c.height = H / k; const t = c.getContext('2d', { willReadFrequently: true }); t.imageSmoothingQuality = 'high'; t.drawImage(src, x0, y0, W, H, 0, 0, W / k, H / k); return t; };
+  const t = small(g.canvas), d = t.getImageData(0, 0, W / k, H / k), a = d.data;
+  for (let i = 0; i < a.length; i += 4) for (let j = 0; j < 3; j++) a[i + j] = Math.min(255, Math.round(a[i + j] / 40) * 40 + 10);
+  t.putImageData(d, 0, 0); ink(t, 0, 0, W / k, H / k, w / k, h / k, under && small(under.canvas));
+  g.clearRect(x0, y0, W, H); g.imageSmoothingEnabled = false; g.drawImage(t.canvas, 0, 0, W / k, H / k, x0, y0, W, H); g.imageSmoothingEnabled = true;
+}
 function photos(g, y0) {                             // portraits for the select screen and the opening
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   PHOTOS.forEach(p => {
@@ -314,7 +321,7 @@ function photos(g, y0) {                             // portraits for the select
     const b = new THREE.Box3().setFromObject(head), tall = Math.min(1.5, Math.max(.8, b.max.y - b.min.y)), see = tall * p.see, wide = see * p.w / p.h, cx = (b.min.x + b.max.x) / 2, top = b.max.y + see * p.up;
     const eye = new THREE.OrthographicCamera(cx - wide * p.cx, cx + wide * (1 - p.cx), top, top - see, .1, 60); eye.position.z = 30;
     r.setSize(p.w * 4, p.h * 4, false); ts.add(root); r.render(ts, eye); ts.remove(root);
-    g.drawImage(r.domElement, p.x, y0, p.w, p.h); ink(g, p.x, y0, p.w, p.h, p.w, p.h);
+    g.drawImage(r.domElement, p.x, y0, p.w, p.h); if (S.px) chunky(g, p.x, y0, p.w, p.h, p.w, p.h, p.w > 100 ? 4 : 2); else ink(g, p.x, y0, p.w, p.h, p.w, p.h);
   });
   r.dispose(); r.forceContextLoss();
   const n = gameName().toUpperCase(); if (!n) return;
@@ -337,7 +344,8 @@ function gameSheet() {                             // every game pose as small p
     gamePose = p; build(); ts.add(root); big.render(ts, eye); ts.remove(root); g.drawImage(big.domElement, x, y, w, h);
   });
   big.dispose(); big.forceContextLoss();
-  ink(g, 0, 0, c.width, rows * h, w, h, bg); photos(g, rows * h);
+  if (S.px) chunky(g, 0, 0, c.width, rows * h, w, h, 2, bg); else ink(g, 0, 0, c.width, rows * h, w, h, bg);
+  photos(g, rows * h);
   gamePose = null; sel = keep; build();
   // the fighter's code goes after the picture, so the design can always be got back
   const png = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), v => v.charCodeAt(0));
@@ -346,7 +354,8 @@ function gameSheet() {                             // every game pose as small p
 const fighterCode = () => btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 $('gwho').innerHTML = CAST.map(f => `<option value="${slug(f.n)}">${f.n}</option>`).join('');
 $('game').hidden = window.self !== window.top;
-$('game').onclick = () => { $('gwho').value = S.base || 'ryu'; $('gdlg').showModal(); };
+$('gpx').onchange = () => { S.px = $('gpx').checked ? 1 : 0; save(); };
+$('game').onclick = () => { $('gwho').value = S.base || 'ryu'; $('gpx').checked = !!S.px; $('gdlg').showModal(); };
 $('gclose').onclick = () => $('gdlg').close();
 $('gsave').onclick = () => {
   const a = document.createElement('a'), n = gameName(); a.href = URL.createObjectURL(gameSheet()); a.download = `editweird-${$('gwho').value}${n && '-' + n}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
