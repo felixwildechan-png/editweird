@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edit Weird moves</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* Same paint as the fighter editor: plum ink, one bright colour per panel */
+:root{color-scheme:light;--ink:#23123d;--orange:#ff8a1f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--ink);color:var(--ink);font:500 16px/1.4 Rubik,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:9px;background:#fff;min-height:40px;padding:6px 13px}
+button:hover{background:#fff3c4}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px #fff}
+h1,h2{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;line-height:1.05;margin:0}
+p{margin:0}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px;background:var(--orange)}
+h1{font-size:27px;margin-right:auto}
+header a{color:var(--ink);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px;padding:5px}
+section{border-radius:12px;padding:14px}
+#pick{background:#ff7fa5}
+#moves{background:#ffd84a}
+h2{font-size:22px;margin-bottom:10px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:7px}
+#grid button{min-height:64px;font-weight:700;background:#ffffffd9;border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#grid button small{font-weight:500;font-size:13px}
+#grid button[aria-pressed=true]{border-color:var(--ink);background:#fff}
+.tip{margin-bottom:12px}
+.move{display:grid;grid-template-columns:80px minmax(0,1fr) 64px;gap:10px;align-items:center;min-height:44px;border-bottom:2px solid #23123d22}
+.move label{font-weight:700}
+.move output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;background:linear-gradient(var(--ink),var(--ink)) center/100% 6px no-repeat;margin:0;border-radius:9px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:8px;background:#fff;border:3px solid var(--ink)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:8px;background:#fff;border:3px solid var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.acts button{flex:1;white-space:nowrap}
+#how{background:#16c7c0;grid-column:1/3}
+#how ol{margin:6px 0 0;padding-left:22px}
+#msg{margin-top:10px;font-weight:700;min-height:1.4em}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#how{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Edit Weird moves</h1>
+  <a href="./">Back to fighters</a>
+</header>
+<main>
+  <section id="pick" aria-labelledby="ph">
+    <h2 id="ph">Pick a fighter</h2>
+    <div id="grid" role="group" aria-label="Fighters"></div>
+  </section>
+  <section id="moves" aria-labelledby="mh">
+    <h2 id="mh">Moves</h2>
+    <p class="tip" id="tip">Pick a fighter to change their special moves and super arts.</p>
+    <div id="list"></div>
+    <div class="acts">
+      <button id="reset">Reset this fighter</button>
+      <button id="save">Save for game</button>
+    </div>
+    <p id="msg" role="status"></p>
+  </section>
+  <section id="how" aria-labelledby="hh">
+    <h2 id="hh">How it works</h2>
+    <ol>
+      <li>Pick a fighter and drag a move's Power. 100% is normal, 0% does no damage, 500% does five times as much.</li>
+      <li>Press Save for game. Leave the file in your Downloads folder. One file holds every fighter's moves.</li>
+      <li>Start a match in the Weird Fighter game. When a fighter does a special move, its number flashes on screen, so you can tell which move is which.</li>
+    </ol>
+    <p style="margin-top:8px">To put every move back to normal, delete editweird-moves.txt from Downloads.</p>
+  </section>
+</main>
+<script>
+// [file name, shown name, number of moves]. Move numbers must match src/weird/weird_moves.c in the game.
+const FIGHTERS = [["gill", "Gill", 8], ["alex", "Alex", 11], ["ryu", "Ryu", 9], ["yun", "Yun", 9], ["dudley", "Dudley", 12], ["necro", "Necro", 12], ["hugo", "Hugo", 11], ["ibuki", "Ibuki", 12], ["elena", "Elena", 9], ["oro", "Oro", 14], ["yang", "Yang", 9], ["ken", "Ken", 9], ["sean", "Sean", 12], ["urien", "Urien", 10], ["akuma", "Akuma", 13], ["chunli", "Chun-Li", 8], ["makoto", "Makoto", 6], ["q", "Q", 10], ["twelve", "Twelve", 13], ["remy", "Remy", 7]];
+const $ = id => document.getElementById(id);
+let power = {}, who = null;
+try { power = JSON.parse(localStorage.editweirdMoves || '{}') || {}; } catch (e) { power = {}; }
+const keep = () => { try { localStorage.editweirdMoves = JSON.stringify(power); } catch (e) {} };
+const changed = k => Object.values(power[k] || {}).filter(v => v !== 100).length;
+
+function grid() {
+  $('grid').innerHTML = FIGHTERS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === who}">${n}<small>${changed(k) ? changed(k) + ' changed' : '&nbsp;'}</small></button>`).join('');
+}
+function list() {
+  const f = FIGHTERS.find(x => x[0] === who);
+  if (!f) return;
+  $('mh').textContent = f[1] + "'s moves";
+  $('tip').textContent = 'Drag Power to make each move weaker or stronger.';
+  const p = power[who] || {};
+  $('list').innerHTML = Array.from({ length: f[2] }, (_, i) => {
+    const m = i + 1, v = p[m] ?? 100;
+    return `<div class="move"><label for="m${m}">Move ${m}</label><input type="range" id="m${m}" data-m="${m}" min="0" max="500" step="10" value="${v}"><output id="o${m}" for="m${m}">${v}%</output></div>`;
+  }).join('');
+}
+$('grid').onclick = e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.k; grid(); list(); $('msg').textContent = ''; };
+$('list').oninput = e => {
+  const m = e.target.dataset.m; if (!m) return;
+  const v = +e.target.value; (power[who] = power[who] || {})[m] = v; $('o' + m).textContent = v + '%'; keep(); grid();
+};
+$('reset').onclick = () => { if (!who) return; delete power[who]; keep(); grid(); list(); $('msg').textContent = 'Every move is back to 100%.'; };
+$('save').onclick = () => {
+  const lines = ['# Edit Weird moves: fighter, move number, power percent'];
+  FIGHTERS.forEach(([k]) => Object.entries(power[k] || {}).forEach(([m, v]) => { if (v !== 100) lines.push(`${k} ${m} ${v}`); }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }));
+  a.download = 'editweird-moves.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  $('msg').textContent = 'Saved. Leave editweird-moves.txt in Downloads and start a match.';
+};
+grid();
+</script>
+</body>
+</html>
