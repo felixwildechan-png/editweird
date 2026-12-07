@@ -29,7 +29,20 @@ h2{font-size:22px;margin-bottom:10px}
 #grid button small{font-weight:500;font-size:13px}
 #grid button[aria-pressed=true]{border-color:var(--ink);background:#fff}
 .tip{margin-bottom:12px}
-.move{display:grid;grid-template-columns:80px minmax(0,1fr) 64px;gap:10px;align-items:center;min-height:44px;border-bottom:2px solid #23123d22}
+.move{display:grid;grid-template-columns:52px 70px minmax(0,1fr) 52px 92px;gap:10px;align-items:center;min-height:60px;border-bottom:2px solid #23123d22}
+.move svg{width:52px;height:52px;display:block}
+.paint{display:flex;gap:4px;align-items:center}
+.paint input{width:44px;height:36px;padding:0;border:2px solid var(--ink);border-radius:9px;background:#fff;cursor:pointer}
+.paint button{min-height:36px;padding:2px 8px;font-size:14px}
+#combos{margin-top:18px}
+#combos h3{font-family:"Lilita One",Rubik,sans-serif;font-weight:400;font-size:20px;margin:0 0 6px}
+.combo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px;border-bottom:2px solid #23123d22}
+.combo .arrows{font-size:22px;letter-spacing:2px;font-weight:700}
+.maker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;margin-top:10px;background:#ffffff99;border-radius:12px;padding:12px}
+.pad{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.pad button{min-height:44px;padding:0;font-size:22px;font-weight:700}
+.maker select{border:2px solid var(--ink);border-radius:9px;background:#fff;min-height:40px;padding:6px 10px;font:inherit}
+#motion{font-size:24px;font-weight:700;min-height:36px;letter-spacing:2px}
 .move label{font-weight:700}
 .move output{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;background:linear-gradient(var(--ink),var(--ink)) center/100% 6px no-repeat;margin:0;border-radius:9px}
@@ -40,7 +53,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:8px;bac
 #how{background:#16c7c0;grid-column:1/3}
 #how ol{margin:6px 0 0;padding-left:22px}
 #msg{margin-top:10px;font-weight:700;min-height:1.4em}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#how{grid-column:auto}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}#how{grid-column:auto}.move{grid-template-columns:44px 60px minmax(0,1fr) 48px;}.move .paint{grid-column:2/5}}
 </style>
 </head>
 <body>
@@ -57,6 +70,24 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:8px;bac
     <h2 id="mh">Moves</h2>
     <p class="tip" id="tip">Pick a fighter to change their special moves and super arts.</p>
     <div id="list"></div>
+    <div id="combos" hidden>
+      <h3>New combos</h3>
+      <p>Make a new joystick motion for one of this fighter's moves. Press the arrows in order, then pick the move. It still uses that move's own button.</p>
+      <div id="clist"></div>
+      <div class="maker">
+        <div class="pad" role="group" aria-label="Joystick directions, as if facing right">
+          <button data-d="7" aria-label="Up back">↖</button><button data-d="8" aria-label="Up">↑</button><button data-d="9" aria-label="Up forward">↗</button>
+          <button data-d="4" aria-label="Back">←</button><button id="undo" aria-label="Remove the last arrow">⌫</button><button data-d="6" aria-label="Forward">→</button>
+          <button data-d="1" aria-label="Down back">↙</button><button data-d="2" aria-label="Down">↓</button><button data-d="3" aria-label="Down forward">↘</button>
+        </div>
+        <div>
+          <p id="motion" aria-live="polite"></p>
+          <label for="cmove">Does</label>
+          <select id="cmove"></select>
+          <div class="acts"><button id="cadd">Add combo</button></div>
+        </div>
+      </div>
+    </div>
     <div class="acts">
       <button id="reset">Reset this fighter</button>
       <button id="save">Save for game</button>
@@ -66,7 +97,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:8px;bac
   <section id="how" aria-labelledby="hh">
     <h2 id="hh">How it works</h2>
     <ol>
-      <li>Pick a fighter and drag a move's Power. 100% is normal, 0% does no damage, 500% does five times as much.</li>
+      <li>Pick a fighter. For each move, drag Power (100% is normal, 0% does no damage, 500% does five times as much), and pick a colour for its fireball, flash or other effects.</li>
+      <li>Under New combos, press arrows to make a new joystick motion, pick a move, and press Add combo. Arrows are for a fighter facing right, so → means towards the other fighter.</li>
       <li>Press Save for game. Leave the file in your Downloads folder. One file holds every fighter's moves.</li>
       <li>Start a match in the Weird Fighter game. When a fighter does a special move, its number flashes on screen, so you can tell which move is which.</li>
     </ol>
@@ -76,12 +108,19 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:8px;bac
 <script>
 // [file name, shown name, number of moves]. Move numbers must match src/weird/weird_moves.c in the game.
 const FIGHTERS = [["gill", "Gill", 8], ["alex", "Alex", 11], ["ryu", "Ryu", 9], ["yun", "Yun", 9], ["dudley", "Dudley", 12], ["necro", "Necro", 12], ["hugo", "Hugo", 11], ["ibuki", "Ibuki", 12], ["elena", "Elena", 9], ["oro", "Oro", 14], ["yang", "Yang", 9], ["ken", "Ken", 9], ["sean", "Sean", 12], ["urien", "Urien", 10], ["akuma", "Akuma", 13], ["chunli", "Chun-Li", 8], ["makoto", "Makoto", 6], ["q", "Q", 10], ["twelve", "Twelve", 13], ["remy", "Remy", 7]];
+const ARROW = { 1: '↙', 2: '↓', 3: '↘', 4: '←', 6: '→', 7: '↖', 8: '↑', 9: '↗' };
 const $ = id => document.getElementById(id);
-let power = {}, who = null;
-try { power = JSON.parse(localStorage.editweirdMoves || '{}') || {}; } catch (e) { power = {}; }
-const keep = () => { try { localStorage.editweirdMoves = JSON.stringify(power); } catch (e) {} };
-const changed = k => Object.values(power[k] || {}).filter(v => v !== 100).length;
+let S, who = null, motion = '';
+try { S = JSON.parse(localStorage.editweirdMoves || '{}') || {}; } catch (e) { S = {}; }
+if (!S.power) S = { power: S, colour: {}, combos: {} };   // the first version only kept power
+const keep = () => { try { localStorage.editweirdMoves = JSON.stringify(S); } catch (e) {} };
+const changed = k => Object.values(S.power[k] || {}).filter(v => v !== 100).length + Object.keys(S.colour[k] || {}).length + (S.combos[k] || []).length;
 
+// The same made-up picture for every move: a ball of energy with a swirl, painted in the move's colour
+function icon(c) {
+  const fill = c || '#ffffff';
+  return `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="${fill}" opacity=".35"/><path d="M26 6 L31 18 L44 14 L36 25 L46 34 L33 34 L30 47 L24 36 L12 44 L16 31 L5 24 L18 21 Z" fill="${fill}" stroke="#23123d" stroke-width="2.5" stroke-linejoin="round"/><path d="M20 26 a6 6 0 1 1 6 6" fill="none" stroke="#23123d" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+}
 function grid() {
   $('grid').innerHTML = FIGHTERS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === who}">${n}<small>${changed(k) ? changed(k) + ' changed' : '&nbsp;'}</small></button>`).join('');
 }
@@ -89,26 +128,53 @@ function list() {
   const f = FIGHTERS.find(x => x[0] === who);
   if (!f) return;
   $('mh').textContent = f[1] + "'s moves";
-  $('tip').textContent = 'Drag Power to make each move weaker or stronger.';
-  const p = power[who] || {};
+  $('tip').textContent = 'Change how strong each move is and what colour it glows.';
+  const p = S.power[who] || {}, c = S.colour[who] || {};
   $('list').innerHTML = Array.from({ length: f[2] }, (_, i) => {
     const m = i + 1, v = p[m] ?? 100;
-    return `<div class="move"><label for="m${m}">Move ${m}</label><input type="range" id="m${m}" data-m="${m}" min="0" max="500" step="10" value="${v}"><output id="o${m}" for="m${m}">${v}%</output></div>`;
+    return `<div class="move"><span id="i${m}">${icon(c[m])}</span><label for="m${m}">Move ${m}</label><input type="range" id="m${m}" data-m="${m}" min="0" max="500" step="10" value="${v}" aria-label="Move ${m} power"><output id="o${m}" for="m${m}">${v}%</output>
+      <span class="paint"><input type="color" data-c="${m}" value="${c[m] || '#ffffff'}" aria-label="Move ${m} colour"><button data-x="${m}" aria-label="Move ${m}: no colour">None</button></span></div>`;
   }).join('');
+  $('cmove').innerHTML = Array.from({ length: f[2] }, (_, i) => `<option value="${i + 1}">Move ${i + 1}</option>`).join('');
+  $('combos').hidden = false; combos();
 }
-$('grid').onclick = e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.k; grid(); list(); $('msg').textContent = ''; };
+function combos() {
+  const list = S.combos[who] || [];
+  $('clist').innerHTML = list.length ? list.map((x, i) => `<div class="combo"><span class="arrows">${[...x.motion].map(d => ARROW[d]).join(' ')}</span> does Move ${x.m} <button data-del="${i}">Remove</button></div>`).join('') : '<p>No new combos yet.</p>';
+  $('motion').textContent = motion ? [...motion].map(d => ARROW[d]).join(' ') : 'Press arrows…';
+}
+const say = t => { $('msg').textContent = t; };
+$('grid').onclick = e => { const b = e.target.closest('button'); if (!b) return; who = b.dataset.k; motion = ''; grid(); list(); say(''); };
 $('list').oninput = e => {
-  const m = e.target.dataset.m; if (!m) return;
-  const v = +e.target.value; (power[who] = power[who] || {})[m] = v; $('o' + m).textContent = v + '%'; keep(); grid();
+  const m = e.target.dataset.m, cm = e.target.dataset.c;
+  if (m) { const v = +e.target.value; (S.power[who] = S.power[who] || {})[m] = v; $('o' + m).textContent = v + '%'; }
+  if (cm) { (S.colour[who] = S.colour[who] || {})[cm] = e.target.value; $('i' + cm).innerHTML = icon(e.target.value); }
+  keep(); grid();
 };
-$('reset').onclick = () => { if (!who) return; delete power[who]; keep(); grid(); list(); $('msg').textContent = 'Every move is back to 100%.'; };
+$('list').onclick = e => { const m = e.target.dataset.x; if (!m) return; delete (S.colour[who] || {})[m]; keep(); grid(); list(); };
+document.querySelector('.pad').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'undo') motion = motion.slice(0, -1); else if (motion.length < 8 && motion.slice(-1) !== b.dataset.d) motion += b.dataset.d;
+  combos();
+};
+$('cadd').onclick = () => {
+  if (motion.length < 2) { say('Press at least two arrows first.'); return; }
+  if ((S.combos[who] || []).some(x => x.motion === motion)) { say('This fighter already has that combo.'); return; }
+  (S.combos[who] = S.combos[who] || []).push({ m: +$('cmove').value, motion }); motion = ''; keep(); grid(); combos(); say('Combo added. Press Save for game to use it.');
+};
+$('clist').onclick = e => { const i = e.target.dataset.del; if (i === undefined) return; S.combos[who].splice(+i, 1); keep(); grid(); combos(); };
+$('reset').onclick = () => { if (!who) return; delete S.power[who]; delete S.colour[who]; delete S.combos[who]; keep(); grid(); list(); say('This fighter is back to normal.'); };
 $('save').onclick = () => {
-  const lines = ['# Edit Weird moves: fighter, move number, power percent'];
-  FIGHTERS.forEach(([k]) => Object.entries(power[k] || {}).forEach(([m, v]) => { if (v !== 100) lines.push(`${k} ${m} ${v}`); }));
+  const lines = ['# Edit Weird moves'];
+  FIGHTERS.forEach(([k]) => {
+    Object.entries(S.power[k] || {}).forEach(([m, v]) => { if (v !== 100) lines.push(`${k} ${m} ${v}`); });
+    Object.entries(S.colour[k] || {}).forEach(([m, c]) => lines.push(`colour ${k} ${m} ${c.slice(1)}`));
+    (S.combos[k] || []).forEach(x => lines.push(`new ${k} ${x.m} ${x.motion}`));
+  });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }));
   a.download = 'editweird-moves.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  $('msg').textContent = 'Saved. Leave editweird-moves.txt in Downloads and start a match.';
+  say('Saved. Leave editweird-moves.txt in Downloads and start a match.');
 };
 grid();
 </script>
